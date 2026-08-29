@@ -8,7 +8,11 @@ function loadApiKey(): string {
     return process.env.GEMINI_API_KEY;
   }
   try {
-    const envPath = path.join(process.cwd(), '.env.local');
+    let envPath = path.join(process.cwd(), '.env.local');
+    if (!fs.existsSync(envPath)) {
+      envPath = path.join(process.cwd(), '.env');
+    }
+    
     if (fs.existsSync(envPath)) {
       const content = fs.readFileSync(envPath, 'utf8');
       const lines = content.split('\n');
@@ -19,9 +23,9 @@ function loadApiKey(): string {
       }
     }
   } catch (e) {
-    console.warn('[EmbeddingsGenerator] Failed to parse .env.local file:', e);
+    console.warn('[EmbeddingsGenerator] Failed to parse environment file:', e);
   }
-  throw new Error("GEMINI_API_KEY environment variable is not set and was not found in .env.local.");
+  throw new Error("GEMINI_API_KEY environment variable is not set and was not found in .env.local or .env");
 }
 
 async function main() {
