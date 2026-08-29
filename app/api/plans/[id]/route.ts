@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
+import { verifyUserToken } from "@/src/lib/auth-server";
 
 const PLANS_FILE = path.join(process.cwd(), "data", "plans_db.json");
 
@@ -42,7 +43,7 @@ export async function GET(
   }
 }
 
-// 2. DELETE TRIP PLAN (SECURED BY email query)
+// 2. DELETE TRIP PLAN (SECURED BY BEARER TOKEN)
 export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -53,6 +54,12 @@ export async function DELETE(
     const email = searchParams.get("email");
     if (!email) {
       return NextResponse.json({ error: "User creator parameters required to authenticate deletion." }, { status: 400 });
+    }
+
+    // Security Check: Verify Firebase ID Token matches the requested deletion email
+    const verifiedEmail = await verifyUserToken(req);
+    if (!verifiedEmail || verifiedEmail !== email.toLowerCase()) {
+      return NextResponse.json({ error: "Unauthorized. Valid owner credentials are required to delete plans." }, { status: 401 });
     }
 
     const allPlans = readPlans();

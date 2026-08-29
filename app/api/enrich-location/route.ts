@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { enrichLocationLimiter } from "@/src/lib/ratelimit";
 
 const fallbackImages = [
   "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=600&q=80",
@@ -29,6 +30,28 @@ function getDeterministicMock(query: string) {
 
 export async function GET(req: NextRequest) {
   try {
+    // Rate Limiting Check (Resilient Bypass on Connection/Config Failures)
+    try {
+      const ip = req.headers.get("x-forwarded-for") ?? "127.0.0.1";
+      if (process.env.UPSTASH_REDIS_REST_URL) {
+        const limitResult = await enrichLocationLimiter.limit(ip);
+        if (!limitResult.success) {
+          return NextResponse.json(
+            { error: "Too many requests. Please wait before enriching location details." },
+            {
+              status: 429,
+              headers: {
+                "X-RateLimit-Limit": limitResult.limit.toString(),
+                "X-RateLimit-Remaining": limitResult.remaining.toString(),
+                "X-RateLimit-Reset": limitResult.reset.toString(),
+              },
+            }
+          );
+        }
+      }
+    } catch (ratelimitError) {
+      console.warn("[Rate Limit] enrich-location rate limiting check bypassed:", ratelimitError);
+    }
     const { searchParams } = new URL(req.url);
     const query = searchParams.get("query");
 

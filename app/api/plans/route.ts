@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
+import { verifyUserToken } from "@/src/lib/auth-server";
 
 const PLANS_FILE = path.join(process.cwd(), "data", "plans_db.json");
 
@@ -35,7 +36,7 @@ function writePlans(plans: any[]) {
   }
 }
 
-// 1. GET ALL PLANS FOR LOGGED-IN EMAIL (SYNC)
+// 1. GET ALL PLANS FOR LOGGED-IN EMAIL (SECURED BY BEARER TOKEN)
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
@@ -43,6 +44,13 @@ export async function GET(req: NextRequest) {
     if (!email) {
       return NextResponse.json({ error: "Email query parameter is required to load sync logs." }, { status: 400 });
     }
+
+    // Security Check: Verify Firebase ID Token matches the requested email
+    const verifiedEmail = await verifyUserToken(req);
+    if (!verifiedEmail || verifiedEmail !== email.toLowerCase()) {
+      return NextResponse.json({ error: "Unauthorized. Valid owner credentials are required to read sync logs." }, { status: 401 });
+    }
+
     const allPlans = readPlans();
     const userPlans = allPlans.filter(p => p.userEmail && p.userEmail.toLowerCase() === String(email).toLowerCase());
     return NextResponse.json(userPlans);
@@ -52,7 +60,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// 2. POST SAVE OR UPDATE TRIP PLAN (SECURED BY email)
+// 2. POST SAVE OR UPDATE TRIP PLAN (SECURED BY BEARER TOKEN)
 export async function POST(req: NextRequest) {
   try {
     const { plan, userEmail } = await req.json();
@@ -61,6 +69,12 @@ export async function POST(req: NextRequest) {
     }
     if (!userEmail) {
       return NextResponse.json({ error: "Authorization credentials (email) required to save." }, { status: 400 });
+    }
+
+    // Security Check: Verify Firebase ID Token matches the request body email
+    const verifiedEmail = await verifyUserToken(req);
+    if (!verifiedEmail || verifiedEmail !== userEmail.toLowerCase()) {
+      return NextResponse.json({ error: "Unauthorized. Valid owner credentials are required to persist plans." }, { status: 401 });
     }
 
     const allPlans = readPlans();

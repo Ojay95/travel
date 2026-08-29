@@ -2,9 +2,33 @@ import { NextRequest, NextResponse } from "next/server";
 import { Type } from "@google/genai";
 import { generateContentWithFallback, parseGeminiError } from "@/src/lib/gemini";
 import { findSimilarDestinations } from "@/src/lib/vectorSearch";
+import { findDestinationsLimiter } from "@/src/lib/ratelimit";
 
 export async function POST(req: NextRequest) {
   try {
+    // Rate Limiting Check (Resilient Bypass on Connection/Config Failures)
+    try {
+      const ip = req.headers.get("x-forwarded-for") ?? "127.0.0.1";
+      if (process.env.UPSTASH_REDIS_REST_URL) {
+        const limitResult = await findDestinationsLimiter.limit(ip);
+        if (!limitResult.success) {
+          return NextResponse.json(
+            { error: "Too many requests. Please wait before searching for destinations." },
+            {
+              status: 429,
+              headers: {
+                "X-RateLimit-Limit": limitResult.limit.toString(),
+                "X-RateLimit-Remaining": limitResult.remaining.toString(),
+                "X-RateLimit-Reset": limitResult.reset.toString(),
+              },
+            }
+          );
+        }
+      }
+    } catch (ratelimitError) {
+      console.warn("[Rate Limit] find-destinations rate limiting check bypassed:", ratelimitError);
+    }
+
     const { origin, duration, companions, interests, budgetCategory, additionalDetails, specificDestination } = await req.json();
     
     // 1. Build prompt based on whether they specified a city

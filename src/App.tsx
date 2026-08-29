@@ -8,6 +8,7 @@ import ItineraryWorkspace from './components/ItineraryWorkspace';
 import SavedPlansList from './components/SavedPlansList';
 import AventurLandingAuth from './components/AventurLandingAuth';
 import AventurLogo from './components/AventurLogo';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { auth } from './lib/firebase';
 import { getUserPlans, getPlanById, saveUserPlan, deleteUserPlan, logTrafficEvent } from './lib/firestoreService';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -823,47 +824,53 @@ export default function App() {
 
               {/* Phase 1: Input Preferences Questionnaire */}
               {activePhase === 'form' && (
-                <VacationForm
-                  onSubmit={handleFormSubmit}
-                  isLoading={isLoading}
-                />
+                <ErrorBoundary name="VacationForm">
+                  <VacationForm
+                    onSubmit={handleFormSubmit}
+                    isLoading={isLoading}
+                  />
+                </ErrorBoundary>
               )}
 
               {/* Phase 2: Matches selector slider */}
               {activePhase === 'choices' && (
-                <DestinationSelector
-                  destinations={destinations}
-                  onBack={() => setActivePhase('form')}
-                  onSelect={handleDestinationSelect}
-                  isGeneratingItinerary={isGeneratingItinerary}
-                />
+                <ErrorBoundary name="DestinationSelector">
+                  <DestinationSelector
+                    destinations={destinations}
+                    onBack={() => setActivePhase('form')}
+                    onSelect={handleDestinationSelect}
+                    isGeneratingItinerary={isGeneratingItinerary}
+                  />
+                </ErrorBoundary>
               )}
 
               {/* Phase 3: Interactive Itinerary Workspace */}
               {activePhase === 'workspace' && selectedDestination && selectedHotel && userInputs && (
-                <ItineraryWorkspace
-                  destination={selectedDestination}
-                  selectedHotel={selectedHotel}
-                  userInputs={userInputs}
-                  itinerary={itinerary}
-                  onBack={() => {
-                    if (user) {
-                      setActivePhase('journal');
-                    } else {
-                      // Exit public viewer mode back to signing desk
-                      setSharedPlan(null);
-                      setShareInfoMessage(null);
-                      setActivePhase('journal');
-                    }
-                  }}
-                  onSavePlan={handleSavePlan}
-                  onRemixDay={handleRemixDay}
-                  isRemixing={isRemixing}
-                  remixError={remixError}
-                  isSharedView={!!sharedPlan}
-                  onClonePlan={handleClonePlan}
-                  userLoggedIn={!!user}
-                />
+                <ErrorBoundary name="ItineraryWorkspace">
+                  <ItineraryWorkspace
+                    destination={selectedDestination}
+                    selectedHotel={selectedHotel}
+                    userInputs={userInputs}
+                    itinerary={itinerary}
+                    onBack={() => {
+                      if (user) {
+                        setActivePhase('journal');
+                      } else {
+                        // Exit public viewer mode back to signing desk
+                        setSharedPlan(null);
+                        setShareInfoMessage(null);
+                        setActivePhase('journal');
+                      }
+                    }}
+                    onSavePlan={handleSavePlan}
+                    onRemixDay={handleRemixDay}
+                    isRemixing={isRemixing}
+                    remixError={remixError}
+                    isSharedView={!!sharedPlan}
+                    onClonePlan={handleClonePlan}
+                    userLoggedIn={!!user}
+                  />
+                </ErrorBoundary>
               )}
             </div>
           )}

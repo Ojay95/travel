@@ -2,9 +2,33 @@ import { NextRequest, NextResponse } from "next/server";
 import { Type } from "@google/genai";
 import { generateContentWithFallback, parseGeminiError } from "@/src/lib/gemini";
 import { fetchLivePricing } from "@/src/lib/travelpayouts";
+import { generateItineraryLimiter } from "@/src/lib/ratelimit";
 
 export async function POST(req: NextRequest) {
   try {
+    // Rate Limiting Check (Resilient Bypass on Connection/Config Failures)
+    try {
+      const ip = req.headers.get("x-forwarded-for") ?? "127.0.0.1";
+      if (process.env.UPSTASH_REDIS_REST_URL) {
+        const limitResult = await generateItineraryLimiter.limit(ip);
+        if (!limitResult.success) {
+          return NextResponse.json(
+            { error: "Too many requests. Please wait before generating another itinerary." },
+            {
+              status: 429,
+              headers: {
+                "X-RateLimit-Limit": limitResult.limit.toString(),
+                "X-RateLimit-Remaining": limitResult.remaining.toString(),
+                "X-RateLimit-Reset": limitResult.reset.toString(),
+              },
+            }
+          );
+        }
+      }
+    } catch (ratelimitError) {
+      console.warn("[Rate Limit] generate-itinerary rate limiting check bypassed:", ratelimitError);
+    }
+
     const { destination, userInputs, selectedHotel } = await req.json();
     
     if (!destination || !userInputs) {

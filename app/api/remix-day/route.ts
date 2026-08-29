@@ -1,9 +1,33 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Type } from "@google/genai";
 import { generateContentWithFallback, parseGeminiError } from "@/src/lib/gemini";
+import { remixDayLimiter } from "@/src/lib/ratelimit";
 
 export async function POST(req: NextRequest) {
   try {
+    // Rate Limiting Check (Resilient Bypass on Connection/Config Failures)
+    try {
+      const ip = req.headers.get("x-forwarded-for") ?? "127.0.0.1";
+      if (process.env.UPSTASH_REDIS_REST_URL) {
+        const limitResult = await remixDayLimiter.limit(ip);
+        if (!limitResult.success) {
+          return NextResponse.json(
+            { error: "Too many requests. Please wait before remixing your itinerary." },
+            {
+              status: 429,
+              headers: {
+                "X-RateLimit-Limit": limitResult.limit.toString(),
+                "X-RateLimit-Remaining": limitResult.remaining.toString(),
+                "X-RateLimit-Reset": limitResult.reset.toString(),
+              },
+            }
+          );
+        }
+      }
+    } catch (ratelimitError) {
+      console.warn("[Rate Limit] remix-day rate limiting check bypassed:", ratelimitError);
+    }
+
     const { destinationName, dayNumber, currentDayData, remixPrompt, userInputs } = await req.json();
     
     if (!destinationName || !dayNumber || !currentDayData || !remixPrompt) {
