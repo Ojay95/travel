@@ -10,10 +10,10 @@ interface AventurLogoProps {
   onlyIcon?: boolean;
 }
 
-export default function AventurLogo({ 
-  className = "", 
-  size = 'md', 
-  showTagline = true, 
+export default function AventurLogo({
+  className = "",
+  size = 'md',
+  showTagline = true,
   light = false,
   onlyIcon = false
 }: AventurLogoProps) {
@@ -23,45 +23,45 @@ export default function AventurLogo({
   const taglineClass = size === 'sm' ? 'text-[7px] tracking-[0.18em]' : size === 'lg' ? 'text-[11px] tracking-[0.25em]' : 'text-[9px] tracking-[0.22em]';
 
   const svgIcon = (
-    <svg 
-      viewBox="0 0 100 100" 
+    <svg
+      viewBox="0 0 100 100"
       className={`${iconSize} flex-shrink-0 drop-shadow-sm`}
-      fill="none" 
+      fill="none"
       xmlns="http://www.w3.org/2000/svg"
     >
       {/* Rounded square icon container with gradient matching user logo */}
       <rect width="100" height="100" rx="28" fill="url(#logo-grad-blue)" />
-      
+
       {/* Mountain outline inside at the bottom left */}
-      <path 
-        d="M 28 66 L 38 52 L 48 64 L 54 56 L 63 66" 
-        stroke="white" 
-        strokeWidth="4" 
-        strokeLinecap="round" 
-        strokeLinejoin="round" 
+      <path
+        d="M 28 66 L 38 52 L 48 64 L 54 56 L 63 66"
+        stroke="white"
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
-      <path 
-        d="M 33 66 L 38 59 L 43 66" 
-        stroke="white" 
-        strokeWidth="3.5" 
-        strokeLinecap="round" 
-        strokeLinejoin="round" 
+      <path
+        d="M 33 66 L 38 59 L 43 66"
+        stroke="white"
+        strokeWidth="3.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
         opacity="0.75"
       />
 
       {/* Airplane flight path route overlay */}
-      <path 
-        d="M 22 66 C 12 55 18 36 32 30 C 46 24 60 28 66 38 C 72 47 62 60 48 62 C 34 64 26 58 26 58" 
-        stroke="white" 
-        strokeWidth="4.5" 
-        strokeLinecap="round" 
+      <path
+        d="M 22 66 C 12 55 18 36 32 30 C 46 24 60 28 66 38 C 72 47 62 60 48 62 C 34 64 26 58 26 58"
+        stroke="white"
+        strokeWidth="4.5"
+        strokeLinecap="round"
         fill="none"
       />
 
       {/* Airplane vector silhouette at top right */}
-      <path 
-        d="M 64.5 35 L 75 25.5 L 77.5 27.5 L 74 32.5 L 81.5 35.5 L 80 38.5 L 73.5 36.5 L 69.5 42 Z" 
-        fill="white" 
+      <path
+        d="M 64.5 35 L 75 25.5 L 77.5 27.5 L 74 32.5 L 81.5 35.5 L 80 38.5 L 73.5 36.5 L 69.5 42 Z"
+        fill="white"
         stroke="white"
         strokeWidth="1"
         strokeLinejoin="round"
@@ -83,9 +83,9 @@ export default function AventurLogo({
 
   return (
     <div className={`inline-flex items-center ${className}`}>
-      <img 
-        src="/aventtur_logo_no_bg.png" 
-        alt="Aventur Logo" 
+      <img
+        src="/aventtur_logo_no_bg.png"
+        alt="Aventur Logo"
         style={{ imageRendering: 'crisp-edges' }}
         className={`h-auto object-contain select-none ${
           size === 'sm' ? 'max-h-9 md:max-h-10' : size === 'lg' ? 'max-h-18 md:max-h-20' : 'max-h-12 md:max-h-14'
