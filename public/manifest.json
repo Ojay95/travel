@@ -1,7 +1,7 @@
 {
-  "name": "Aventur Vacation Planner",
-  "short_name": "Aventur",
-  "description": "Next-gen offline-ready AI travel concierge and daily itinerary planner.",
+  "name": "Aventtur — AI Travel Planner & Trip Journal",
+  "short_name": "Aventtur",
+  "description": "Plan personalized vacations in minutes with AI day-by-day itineraries, flight and hotel cost estimates, and offline journal storage.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f8fafc",
@@ -9,7 +9,7 @@
   "orientation": "portrait",
   "icons": [
     {
-      "src": "https://ai.google.dev/static/site-assets/images/share-ais-513315318.png",
+      "src": "/favicon.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

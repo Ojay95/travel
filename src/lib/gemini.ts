@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 
 let geminiClient: GoogleGenAI | null = null;
 
@@ -34,51 +34,57 @@ export function parseGeminiError(error: any): string {
   return error.message || "An unknown concierge travel planning error occurred.";
 }
 
+const FAST_MODEL_CANDIDATES: { model: string; thinkingLevel: ThinkingLevel }[] = [
+  { model: "gemini-3.1-flash-lite", thinkingLevel: ThinkingLevel.MINIMAL },
+  { model: "gemini-4-hydrogen", thinkingLevel: ThinkingLevel.LOW },
+];
+
 export async function generateContentWithFallback(
-  prompt: string, 
+  prompt: string,
   systemInstruction?: string,
   responseSchema?: any
 ): Promise<string> {
   const client = getGeminiClient();
-  
-  const models = ["gemini-3.5-flash", "gemini-3.1-flash-lite"];
   let lastError: any = null;
 
-  for (const model of models) {
-    const maxRetries = 2;
-    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+  for (const candidate of FAST_MODEL_CANDIDATES) {
+    const maxAttempts = 2;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
-        console.log(`[Gemini] Requesting ${model} (attempt ${attempt}/${maxRetries})...`);
+        const startedAt = Date.now();
         const response = await client.models.generateContent({
-          model,
+          model: candidate.model,
           contents: prompt,
           config: {
             systemInstruction,
             responseMimeType: "application/json",
             responseSchema,
-          }
+            thinkingConfig: {
+              thinkingLevel: candidate.thinkingLevel,
+            },
+          },
         });
-        
+
         if (response.text) {
-          console.log(`[Gemini] Request succeeded with model ${model}`);
+          console.log(`[Gemini] ${candidate.model} succeeded in ${Date.now() - startedAt}ms`);
           return response.text;
         }
         throw new Error("No text response from Gemini model");
       } catch (err: any) {
         lastError = err;
         const errStr = String(err?.message || err);
-        console.warn(`[Gemini] Failed attempt on model ${model} (attempt ${attempt}/${maxRetries}):`, errStr);
-        
-        if (errStr.includes("400") && !errStr.includes("503") && !errStr.includes("429")) {
-          break;
-        }
-        if (errStr.includes("404") || errStr.includes("not found")) {
+        console.warn(`[Gemini] ${candidate.model} attempt ${attempt}/${maxAttempts} failed:`, errStr);
+
+        if (
+          (errStr.includes("400") && !errStr.includes("503") && !errStr.includes("429")) ||
+          errStr.includes("404") ||
+          errStr.includes("not found")
+        ) {
           break;
         }
 
-        if (attempt < maxRetries) {
-          const delay = attempt * 1000;
-          await new Promise((resolve) => setTimeout(resolve, delay));
+        if (attempt < maxAttempts) {
+          await new Promise((resolve) => setTimeout(resolve, 350));
         }
       }
     }

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { Destination, ItineraryDay, RecommendedHotel, UserInputs, VacationPlan } from './types';
 import VacationForm from './components/VacationForm';
 import DestinationSelector from './components/DestinationSelector';
@@ -14,16 +15,18 @@ import { getUserPlans, getPlanById, saveUserPlan, deleteUserPlan, logTrafficEven
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './lib/db';
 import { syncPlans } from './lib/syncService';
+import { trackEvent, getAnalyticsConsent } from './lib/analytics';
 import { 
-  Compass, Luggage, Map, Sparkles, FolderUp, 
-  HelpCircle, CheckCircle, Info, PlaneTakeoff, Heart, Globe, LogOut,
-  Share2, Copy
+  Luggage, Sparkles, FolderUp, 
+  PlaneTakeoff, Globe, LogOut,
+  User, AlertTriangle, ShieldAlert
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 export default function App() {
   const [user, setUser] = useState<{ name: string; email: string } | null>(null);
   const [activePhase, setActivePhase] = useState<'journal' | 'form' | 'choices' | 'workspace'>('journal');
+  const [cameFromChoices, setCameFromChoices] = useState(false);
 
   // Load plans reactively from Dexie IndexedDB local-first database
   const savedPlans = useLiveQuery(
@@ -42,10 +45,11 @@ export default function App() {
     [user]
   ) || [];
 
-  const [isOffline, setIsOffline] = useState(typeof window !== 'undefined' ? !navigator.onLine : false);
+  const [isOffline, setIsOffline] = useState(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
+      setIsOffline(!navigator.onLine);
       const handleOnline = () => setIsOffline(false);
       const handleOffline = () => setIsOffline(true);
       window.addEventListener('online', handleOnline);
@@ -57,22 +61,38 @@ export default function App() {
     }
   }, []);
 
-  // Track visitor traffic session lands (Google Analytics functions)
+  // Track visitor traffic only after explicit analytics consent
   useEffect(() => {
-    let sessId = 'sessguest';
-    const currentUser = auth.currentUser;
-    if (currentUser) {
-      sessId = currentUser.uid.substring(0, 10);
-    } else if (typeof window !== 'undefined') {
-      let savedSess = sessionStorage.getItem('aventur_session_id');
-      if (!savedSess) {
-        savedSess = 'sess' + Math.random().toString(36).substring(2, 8);
-        sessionStorage.setItem('aventur_session_id', savedSess);
+    const runTrafficLog = () => {
+      if (getAnalyticsConsent() !== 'granted') return;
+      let sessId = 'sessguest';
+      const currentUser = auth.currentUser;
+      if (currentUser) {
+        sessId = currentUser.uid.substring(0, 10);
+      } else if (typeof window !== 'undefined') {
+        let savedSess = sessionStorage.getItem('aventur_session_id');
+        if (!savedSess) {
+          savedSess = 'sess' + Math.random().toString(36).substring(2, 8);
+          sessionStorage.setItem('aventur_session_id', savedSess);
+        }
+        sessId = savedSess;
       }
-      sessId = savedSess;
-    }
-    
-    logTrafficEvent(sessId).catch(err => console.error('[Traffic Monitor] Failed:', err));
+      logTrafficEvent(sessId).catch((err) => console.warn('[Traffic Monitor] Skipped:', err));
+    };
+
+    runTrafficLog();
+
+    const handleConsentChange = (e: Event) => {
+      const detail = (e as CustomEvent<'granted' | 'denied'>).detail;
+      if (detail === 'granted') {
+        runTrafficLog();
+      }
+    };
+
+    window.addEventListener('aventtur:consent-updated', handleConsentChange);
+    return () => {
+      window.removeEventListener('aventtur:consent-updated', handleConsentChange);
+    };
   }, [user]);
   
   // Dynamic search inputs
@@ -87,8 +107,10 @@ export default function App() {
 
   // Loaders and errors
   const [isLoading, setIsLoading] = useState(false);
+  const [loadingStage, setLoadingStage] = useState<string>('');
   const [isGeneratingItinerary, setIsGeneratingItinerary] = useState(false);
   const [isRemixing, setIsRemixing] = useState(false);
+  const [swappingSlotKey, setSwappingSlotKey] = useState<string | null>(null);
   const [errorHeader, setErrorHeader] = useState<string | null>(null);
   const [remixError, setRemixError] = useState<string | undefined>(undefined);
 
@@ -99,6 +121,19 @@ export default function App() {
   const [sharedPlan, setSharedPlan] = useState<VacationPlan | null>(null);
   const [isLoadingShared, setIsLoadingShared] = useState(false);
   const [shareInfoMessage, setShareInfoMessage] = useState<string | null>(null);
+
+  const isWorkspaceActive = Boolean(user || sharedPlan);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    let robotsMeta = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
+    if (!robotsMeta) {
+      robotsMeta = document.createElement('meta');
+      robotsMeta.name = 'robots';
+      document.head.appendChild(robotsMeta);
+    }
+    robotsMeta.content = isWorkspaceActive ? 'noindex, nofollow' : 'index, follow';
+  }, [isWorkspaceActive]);
 
   // Sync users plans list from firestore database
   const fetchUserPlans = async (email: string) => {
@@ -149,7 +184,7 @@ export default function App() {
       setActivePlanId(data.id);
       setActivePhase('workspace');
       
-      setShareInfoMessage(`🌎 You are viewing a shared travel configuration: "${data.title}" by other adventurer. Choose "Clone Itinerary" above to copy it to your personal workspace!`);
+      setShareInfoMessage(`Viewing shared travel itinerary: "${data.title}". Click "Clone & Customize" to save a copy to your personal journal.`);
     } catch (err: any) {
       console.error(err);
       setErrorHeader(err.message || "Failed to load public shared destination link.");
@@ -194,7 +229,7 @@ export default function App() {
     }
 
     setSharedPlan(null); // Now editing user's active clone
-    setShareInfoMessage("🎉 Successfully cloned this beautiful itinerary to your custom Vacation Journal!");
+    setShareInfoMessage("Successfully cloned this itinerary to your personal Vacation Journal.");
   };
 
   // Sync state on Mount & parse shared itinerary query params
@@ -208,11 +243,26 @@ export default function App() {
         fetchUserPlans(parsedUser.email);
       }
 
-      // Detect and process public shared links
+      // Detect and process public shared links, destination guide CTAs, or search queries
       const params = new URLSearchParams(window.location.search);
       const shareId = params.get('share');
+      const destinationParam = params.get('destination');
+      const queryParam = params.get('q');
+
       if (shareId) {
         loadSharedItinerary(shareId);
+      } else if (destinationParam || queryParam) {
+        if (destinationParam) {
+          localStorage.setItem('aventur_deep_inspiration', destinationParam);
+        } else if (queryParam) {
+          localStorage.setItem('aventur_hero_prompt', queryParam);
+        }
+        if (!persistedUser) {
+          const guestProfile = { name: 'Guest Traveler', email: 'guest' };
+          localStorage.setItem('aventur_user_session', JSON.stringify(guestProfile));
+          setUser(guestProfile);
+        }
+        setActivePhase('form');
       }
     } catch (e) {
       console.error("Local storage read error on mounting:", e);
@@ -248,31 +298,75 @@ export default function App() {
 
   //savePlansToLocal removed since we use Dexie hooks
 
-  // Submission of prompt to search choices
+  // Submission of prompt to search choices (or single-call fast-track direct to itinerary for Specific City mode)
   const handleFormSubmit = async (inputs: UserInputs) => {
     setIsLoading(true);
+    setLoadingStage(
+      inputs.specificDestination
+        ? `Building your ${inputs.duration}-day itinerary & stays for ${inputs.specificDestination}...`
+        : 'Searching matching destinations & flight estimates...'
+    );
     setErrorHeader(null);
     setUserInputs(inputs);
 
     try {
-      const res = await fetch("/api/find-destinations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(inputs)
-      });
-      
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to search destinations from server.");
+      if (inputs.specificDestination) {
+        const fastRes = await fetch("/api/fast-track-trip", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(inputs),
+        });
+        const fastData = await fastRes.json();
+        if (!fastRes.ok) {
+          throw new Error(fastData.error || "Failed to assemble the itinerary.");
+        }
+
+        const matchedDest: Destination = fastData.destination;
+        const preferredTier =
+          inputs.budgetCategory === 'Budget'
+            ? 'budget'
+            : inputs.budgetCategory === 'Luxury'
+            ? 'luxury'
+            : 'mid';
+        const matchedHotel: RecommendedHotel =
+          matchedDest.recommendedHotels?.find((h) => h.tier === preferredTier) ||
+          matchedDest.recommendedHotels?.[1] ||
+          matchedDest.recommendedHotels?.[0];
+
+        setDestinations([matchedDest]);
+        setSelectedDestination(matchedDest);
+        setSelectedHotel(matchedHotel);
+        setItinerary(fastData.itinerary || []);
+        trackEvent('itinerary_generated', {
+          destination: matchedDest.name,
+          country: matchedDest.country,
+          duration: inputs.duration,
+          fast_track: true,
+        });
+        setActivePlanId(null);
+        setCameFromChoices(true);
+        setActivePhase('workspace');
+      } else {
+        const res = await fetch("/api/find-destinations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(inputs)
+        });
+        
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to search destinations from server.");
+        }
+        
+        setDestinations(data);
+        setActivePhase('choices');
       }
-      
-      setDestinations(data);
-      setActivePhase('choices');
     } catch (err: any) {
       console.error(err);
       setErrorHeader(err.message || "Something went wrong. Please confirm your API key is correctly configured.");
     } finally {
       setIsLoading(false);
+      setLoadingStage('');
     }
   };
 
@@ -301,7 +395,13 @@ export default function App() {
       }
 
       setItinerary(data);
+      trackEvent('itinerary_generated', {
+        destination: destination.name,
+        country: destination.country,
+        duration: userInputs.duration,
+      });
       setActivePlanId(null); // Fresh planning iteration
+      setCameFromChoices(true);
       setActivePhase('workspace');
     } catch (err: any) {
       console.error(err);
@@ -350,9 +450,50 @@ export default function App() {
     }
   };
 
+  // Single activity slot 1-click swap
+  const handleSwapActivity = async (
+    dayNumber: number,
+    slotTime: 'Morning' | 'Afternoon' | 'Evening',
+    currentTitle: string
+  ) => {
+    if (!selectedDestination || !itinerary || !userInputs) return;
+    const key = `${dayNumber}-${slotTime}`;
+    setSwappingSlotKey(key);
+    setRemixError(undefined);
+
+    try {
+      const currentDayData = itinerary.find((d) => d.dayNumber === dayNumber) || itinerary[dayNumber - 1];
+      const res = await fetch("/api/remix-day", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          destinationName: selectedDestination.name,
+          dayNumber,
+          currentDayData,
+          slotTime,
+          remixPrompt: `Replace "${currentTitle}" in the ${slotTime} slot with a different, appealing local experience nearby.`,
+          userInputs,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || `Failed to swap ${slotTime} activity`);
+      }
+
+      const updatedItinerary = itinerary.map((d) => (d.dayNumber === dayNumber ? data : d));
+      setItinerary(updatedItinerary);
+    } catch (err: any) {
+      console.error(err);
+      setRemixError(err.message || `Could not swap the ${slotTime} activity right now.`);
+    } finally {
+      setSwappingSlotKey(null);
+    }
+  };
+
   // Save active vacation plan to Local Journals with IndexedDB local-first storage & sync
-  const handleSavePlan = async (title: string, updatedDays: ItineraryDay[]) => {
-    if (!selectedDestination || !selectedHotel || !userInputs) return;
+  const handleSavePlan = async (title: string, updatedDays: ItineraryDay[]): Promise<string> => {
+    if (!selectedDestination || !selectedHotel || !userInputs) return activePlanId || '';
 
     const planId = activePlanId || `plan-${Date.now()}`;
     const refreshedPlan: VacationPlan = {
@@ -379,6 +520,11 @@ export default function App() {
     });
 
     setActivePlanId(planId);
+    trackEvent('itinerary_saved', {
+      destination: selectedDestination.name,
+      duration: userInputs.duration,
+      is_guest: !currentUser,
+    });
 
     // Sync saved plans to backend database if user is logged in and online
     if (isOnline && currentUser) {
@@ -390,6 +536,8 @@ export default function App() {
         await db.plans.update(planId, { syncStatus: 'pending-save' });
       }
     }
+
+    return planId;
   };
 
   // Load old vacation from list
@@ -402,6 +550,7 @@ export default function App() {
     setUserInputs(plan.userInputs);
     setItinerary(plan.itinerary);
     setActivePlanId(plan.id);
+    setCameFromChoices(false);
     setActivePhase('workspace');
   };
 
@@ -481,7 +630,7 @@ export default function App() {
       }
     } catch (err: any) {
       console.error(err);
-      alert("Invalid files. Please upload a valid JSON backup file created by this planner.");
+      setErrorHeader("Invalid file. Please upload a valid JSON backup file created by this planner.");
     }
   };
 
@@ -532,10 +681,12 @@ export default function App() {
       {(user || sharedPlan) && (
         <header className="bg-white border-b border-slate-200 shadow-xs sticky top-0 z-50">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-            <div 
-              onClick={() => { if (user) setActivePhase('journal'); }} 
-              className={`flex items-center gap-2 group ${user ? 'cursor-pointer' : 'cursor-default'}`}
+            <Link
+              href="/"
+              onClick={() => { if (user) setActivePhase('journal'); }}
+              className="flex items-center gap-2 group cursor-pointer"
               id="brand-navigation-logo"
+              aria-label="Aventtur home"
             >
               <AventurLogo size="sm" showTagline={true} />
               {isOffline && (
@@ -543,7 +694,7 @@ export default function App() {
                   Offline
                 </span>
               )}
-            </div>
+            </Link>
 
             {/* Quick Nav elements / authenticated profile state */}
             {user ? (
@@ -574,8 +725,9 @@ export default function App() {
                 </nav>
 
                 <div className="flex items-center gap-1.5 border-l border-slate-200 pl-2 sm:pl-3">
-                  <span className="text-xs font-black text-slate-800 bg-slate-100 px-2.5 py-1.5 rounded-xl flex items-center gap-1 select-none max-w-[90px] sm:max-w-[130px] truncate">
-                    👤 <span className="truncate">{user.name}</span>
+                  <span className="text-xs font-bold text-slate-800 bg-slate-100 px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 select-none max-w-[120px] sm:max-w-[160px] truncate">
+                    <User className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                    <span className="truncate">{user.name}</span>
                   </span>
                   <button
                     onClick={() => {
@@ -586,18 +738,18 @@ export default function App() {
                       setDestinations([]);
                       setActivePhase('journal');
                     }}
-                    title="Sign Out"
+                    title={user.email === 'guest' ? 'Exit Guest Session' : 'Sign Out'}
                     id="btn-header-logout"
                     className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-1 text-xs font-bold shrink-0"
                   >
                     <LogOut className="w-4 h-4 shrink-0" />
-                    <span className="hidden lg:inline leading-none">Sign Out</span>
+                    <span className="hidden lg:inline leading-none">{user.email === 'guest' ? 'Exit Guest' : 'Sign Out'}</span>
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="flex items-center gap-1 text-xs select-none">
-                <span className="text-slate-400 font-bold hidden sm:inline tracking-wider uppercase text-[10px]">Login</span>
+              <div className="flex items-center gap-1.5 text-xs select-none">
+                <span className="text-slate-500 font-bold hidden sm:inline tracking-wider uppercase text-[10px]">Shared Preview</span>
                 <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-pulse align-middle ml-1" />
               </div>
             )}
@@ -616,22 +768,21 @@ export default function App() {
           if (isLeaked) {
             return (
               <div className="bg-amber-50 border border-amber-200 p-6 rounded-2xl flex flex-col md:flex-row items-start gap-4 shadow-md font-sans animate-fade-in" id="error-billboard">
-                <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 text-xl font-bold border border-amber-200 header-alert-icon">
-                  ⚠️
+                <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 border border-amber-200">
+                  <AlertTriangle className="w-5 h-5" />
                 </div>
                 <div className="space-y-3">
-                  <h4 className="text-base font-extrabold text-amber-950 font-display">Gemini API Key Disabled (Leaked Key detected)</h4>
+                  <h2 className="text-base font-extrabold text-amber-950 font-display">Gemini API Key Disabled (Leaked Key detected)</h2>
                   <p className="text-sm text-amber-800 leading-relaxed max-w-3xl">
-                    Google automatically disabled the configured Gemini API key because it has been flagged as publicly leaked (e.g., posted on GitHub or in public web client code).
+                    Google automatically disabled the configured Gemini API key because it has been flagged as publicly leaked.
                   </p>
                   
                   <div className="bg-white/80 border border-amber-100 p-4 rounded-xl text-xs text-amber-900 space-y-2">
                     <p className="font-bold text-amber-950">How to configure your custom API key:</p>
-                    <ol className="list-decimal pl-5 space-y-1 text-slate-755">
-                      <li>Generate a fresh API key from the <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline font-bold">Google AI Studio Secrets Console</a>.</li>
-                      <li>In this workstation, click on the **Settings** gear icon (top-right corner).</li>
-                      <li>Under **Secrets**, edit or add <code className="bg-slate-100 px-1 py-0.5 rounded font-mono text-[11px]">GEMINI_API_KEY</code> and insert your new key.</li>
-                      <li>Click Save and reload/retry planning!</li>
+                    <ol className="list-decimal pl-5 space-y-1 text-slate-700">
+                      <li>Generate a fresh API key from the <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline font-bold">Google AI Studio Console</a>.</li>
+                      <li>Open <strong>Settings</strong> &rarr; <strong>Secrets</strong> and update <code className="bg-slate-100 px-1 py-0.5 rounded font-mono text-[11px]">GEMINI_API_KEY</code>.</li>
+                      <li>Save and retry planning.</li>
                     </ol>
                   </div>
                   
@@ -640,9 +791,8 @@ export default function App() {
                       onClick={() => setErrorHeader(null)}
                       className="text-xs font-bold text-amber-950 hover:underline cursor-pointer bg-white px-3 py-1.5 rounded-lg border border-amber-200 hover:bg-amber-50 transition"
                     >
-                      Dismiss Instruction
+                      Dismiss
                     </button>
-                    <span className="text-[11px] text-amber-600 font-medium">Secure server-side API is ready to accept your new key.</span>
                   </div>
                 </div>
               </div>
@@ -652,22 +802,21 @@ export default function App() {
           if (isInvalid) {
             return (
               <div className="bg-red-50 border border-red-200 p-6 rounded-2xl flex flex-col md:flex-row items-start gap-4 shadow-md font-sans animate-fade-in" id="error-billboard">
-                <div className="w-10 h-10 rounded-xl bg-red-100 text-red-700 flex items-center justify-center shrink-0 text-xl font-bold border border-red-200 header-alert-icon">
-                  🚫
+                <div className="w-10 h-10 rounded-xl bg-red-100 text-red-700 flex items-center justify-center shrink-0 border border-red-200">
+                  <ShieldAlert className="w-5 h-5" />
                 </div>
                 <div className="space-y-3">
-                  <h4 className="text-base font-extrabold text-red-950 font-display">Invalid Gemini API Key</h4>
+                  <h2 className="text-base font-extrabold text-red-950 font-display">Invalid Gemini API Key</h2>
                   <p className="text-sm text-red-800 leading-relaxed max-w-3xl">
                     The Gemini API returned an error stating that your API key is invalid or copied incorrectly.
                   </p>
                   
                   <div className="bg-white/80 border border-red-100 p-4 rounded-xl text-xs text-red-900 space-y-2">
                     <p className="font-bold text-red-950">Instructions to resolve:</p>
-                    <ol className="list-decimal pl-5 space-y-1 text-slate-755">
+                    <ol className="list-decimal pl-5 space-y-1 text-slate-700">
                       <li>Go to <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline font-bold">Google AI Studio Keys panel</a> and copy your active key.</li>
-                      <li>Click the **Settings** gear icon in this window's top-right corner.</li>
-                      <li>Under **Secrets**, set/update <code className="bg-slate-100 px-1 py-0.5 rounded font-mono text-[11px]">GEMINI_API_KEY</code> with the correct copied value.</li>
-                      <li>Click Save and retry your action.</li>
+                      <li>Open <strong>Settings</strong> &rarr; <strong>Secrets</strong> and update <code className="bg-slate-100 px-1 py-0.5 rounded font-mono text-[11px]">GEMINI_API_KEY</code>.</li>
+                      <li>Save and retry your action.</li>
                     </ol>
                   </div>
                   
@@ -676,9 +825,8 @@ export default function App() {
                       onClick={() => setErrorHeader(null)}
                       className="text-xs font-bold text-red-950 hover:underline cursor-pointer bg-white px-3 py-1.5 rounded-lg border border-red-200 hover:bg-red-50 transition"
                     >
-                      Dismiss Warning
+                      Dismiss
                     </button>
-                    <span className="text-[11px] text-red-600 font-medium">Verify there are no leading/trailing spaces or typos in your secret definition.</span>
                   </div>
                 </div>
               </div>
@@ -687,61 +835,61 @@ export default function App() {
 
           return (
             <div className="bg-red-50 border border-red-200 p-5 rounded-2xl flex items-start gap-3 shadow-sm font-sans" id="error-billboard">
-              <div className="w-8 h-8 rounded-lg bg-red-150 text-red-700 flex items-center justify-center shrink-0 font-bold text-lg border border-red-200 header-alert-icon">
-                !
+              <div className="w-8 h-8 rounded-lg bg-red-100 text-red-700 flex items-center justify-center shrink-0 border border-red-200">
+                <AlertTriangle className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-red-950">Concierge Service Issue</h4>
+                <h2 className="text-sm font-bold text-red-950">Unable to Complete Request</h2>
                 <p className="text-xs text-red-800 leading-normal mt-0.5">{errorHeader}</p>
                 <div className="mt-3 flex items-center gap-4">
                   <button
                     onClick={() => setErrorHeader(null)}
                     className="text-xs font-bold text-red-950 hover:underline cursor-pointer"
                   >
-                    Dismiss warning
+                    Dismiss
                   </button>
-                  <span className="text-[10px] text-red-400">Please verify your secrets panel credentials.</span>
                 </div>
               </div>
             </div>
           );
         })()}
 
-        {/* Phase router viewports with animations */}
-        <AnimatePresence mode="wait">
-          
-          {isLoadingShared ? (
-            <div className="w-full flex flex-col justify-center items-center py-24 space-y-4">
-              <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
-              <p className="text-sm font-mono text-slate-500">Retrieving shared travel itinerary...</p>
-            </div>
-          ) : !user && !sharedPlan ? (
-            <motion.div
-              key="auth-landing-view"
-              initial={{ opacity: 0, scale: 0.99, y: 15 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.99, y: -15 }}
-              className="w-full"
-            >
-              <AventurLandingAuth onAuthSuccess={(profile) => {
+        {/* Phase router viewports */}
+        {isLoadingShared ? (
+          <div className="w-full flex flex-col justify-center items-center py-24 space-y-4">
+            <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
+            <p className="text-sm font-mono text-slate-500">Retrieving shared travel itinerary...</p>
+          </div>
+        ) : !user && !sharedPlan ? (
+          <div key="auth-landing-view" className="w-full">
+            <AventurLandingAuth
+              onAuthSuccess={(profile) => {
                 setUser(profile);
-                setActivePhase('journal');
-                // Fetch saved items on successful login
+                const hasPendingPrompt = localStorage.getItem('aventur_hero_prompt') || localStorage.getItem('aventur_deep_inspiration');
+                setActivePhase(hasPendingPrompt ? 'form' : 'journal');
                 fetchUserPlans(profile.email);
-              }} />
-            </motion.div>
-          ) : (
+              }}
+              onContinueAsGuest={() => {
+                const guestProfile = { name: 'Guest Traveler', email: 'guest' };
+                localStorage.setItem('aventur_user_session', JSON.stringify(guestProfile));
+                setUser(guestProfile);
+                setActivePhase('form');
+              }}
+            />
+          </div>
+        ) : (
+          <AnimatePresence mode="wait" initial={false}>
             <div className="w-full space-y-6">
               {/* Share Info Notification Alert */}
               {shareInfoMessage && (
                 <div className="bg-blue-50 border border-blue-200 text-blue-800 p-4 rounded-2xl flex items-center justify-between gap-4 font-sans text-xs animate-fade-in">
                   <div className="flex items-center gap-2">
-                    <span className="text-base">🌎</span>
+                    <Globe className="w-4 h-4 text-blue-600 shrink-0" />
                     <span className="font-medium">{shareInfoMessage}</span>
                   </div>
                   <button
                     onClick={() => setShareInfoMessage(null)}
-                    className="text-blue-500 hover:text-blue-700 font-bold px-2 cursor-pointer"
+                    className="text-blue-600 hover:text-blue-800 font-bold px-2 cursor-pointer shrink-0"
                   >
                     Dismiss
                   </button>
@@ -759,24 +907,24 @@ export default function App() {
                 >
                   {/* Journal Hero Billboard */}
                   <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 text-white rounded-3xl p-6 md:p-10 shadow-xl relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-6">
-                    <div className="absolute top-0 right-0 transform translate-x-12 -translate-y-12">
+                    <div className="absolute top-0 right-0 transform translate-x-12 -translate-y-12 pointer-events-none">
                       <Globe className="w-64 h-64 text-blue-500/5 animate-spin-slow" />
                     </div>
                     
                     <div className="space-y-4 max-w-2xl relative z-10">
-                      <div className="inline-flex items-center gap-1 bg-white/10 text-white px-2.5 py-1 rounded-full text-xs font-bold font-mono">
-                        <Sparkles className="w-3.5 h-3.5 text-blue-400 animate-pulse" />
+                      <div className="inline-flex items-center gap-1.5 bg-white/10 text-white px-3 py-1 rounded-full text-xs font-bold font-mono">
+                        <Sparkles className="w-3.5 h-3.5 text-blue-400" />
                         <span>Next-gen vacation planner</span>
                       </div>
                       <h1 className="text-3xl md:text-4xl font-display font-extrabold tracking-tight">Your Personalized Trip, Perfected by AI</h1>
-                      <p className="text-sm md:text-base text-slate-350 leading-relaxed font-sans">
-                        Configure your travel details, find flight pricing options, select accommodation tiers, and generate custom itineraries—fully stored offline for easy access.
+                      <p className="text-sm md:text-base text-slate-300 leading-relaxed font-sans">
+                        Configure your travel details, find flight pricing options, select accommodation tiers, and generate custom itineraries—stored offline for easy access.
                       </p>
                       <div>
                         <button
                           onClick={() => setActivePhase('form')}
                           id="btn-journal-plan-now"
-                          className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl shadow-lg shadow-blue-500/20 transition cursor-pointer active:scale-98 whitespace-nowrap"
+                          className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl shadow-lg shadow-blue-500/20 transition cursor-pointer active:scale-[0.98] whitespace-nowrap"
                         >
                           Plan New Vacation
                         </button>
@@ -788,18 +936,18 @@ export default function App() {
                       onDragOver={handleDragOver}
                       onDragLeave={handleDragLeave}
                       onDrop={handleDrop}
-                      className={`border-2 border-dashed rounded-2xl p-6 text-center select-none cursor-pointer transition relative z-10 w-full md:w-80 flex flex-col justify-center items-center gap-2 ${
+                      className={`border-2 border-dashed rounded-2xl p-6 text-center select-none cursor-pointer transition relative z-10 w-full md:w-80 flex flex-col justify-center items-center gap-2 backdrop-blur-md ${
                         isDraggingFile 
-                          ? 'border-blue-500 bg-blue-950/20' 
-                          : 'border-white/10 background-blur-md hover:border-white/20'
+                          ? 'border-blue-400 bg-blue-950/40' 
+                          : 'border-white/15 bg-white/5 hover:border-white/30'
                       }`}
                       onClick={() => document.getElementById('backup-file-picker')?.click()}
                     >
                       <label htmlFor="backup-file-picker" className="cursor-pointer flex flex-col items-center">
                         <FolderUp className="w-8 h-8 text-blue-400 mb-2" />
                         <span className="text-xs font-bold text-white block font-display">Import Travel Backup</span>
-                        <span className="text-[10px] text-gray-400 block mt-0.5 leading-normal">
-                          Drag & drop your saved trip .json file here, or click to choose from system files.
+                        <span className="text-[11px] text-slate-300 block mt-0.5 leading-normal">
+                          Drag & drop your saved trip .json file here, or click to choose a file.
                         </span>
                       </label>
                       <input
@@ -827,7 +975,9 @@ export default function App() {
                 <ErrorBoundary name="VacationForm">
                   <VacationForm
                     onSubmit={handleFormSubmit}
+                    onBack={() => setActivePhase('journal')}
                     isLoading={isLoading}
+                    loadingStage={loadingStage}
                   />
                 </ErrorBoundary>
               )}
@@ -837,6 +987,7 @@ export default function App() {
                 <ErrorBoundary name="DestinationSelector">
                   <DestinationSelector
                     destinations={destinations}
+                    userInputs={userInputs}
                     onBack={() => setActivePhase('form')}
                     onSelect={handleDestinationSelect}
                     isGeneratingItinerary={isGeneratingItinerary}
@@ -852,11 +1003,21 @@ export default function App() {
                     selectedHotel={selectedHotel}
                     userInputs={userInputs}
                     itinerary={itinerary}
+                    backLabel={
+                      sharedPlan
+                        ? "Exit Shared Trip"
+                        : cameFromChoices
+                        ? "Back to Matches"
+                        : "Back to Saved Trips"
+                    }
                     onBack={() => {
-                      if (user) {
+                      if (sharedPlan && !user) {
+                        setSharedPlan(null);
+                        setShareInfoMessage(null);
                         setActivePhase('journal');
+                      } else if (cameFromChoices && destinations.length > 0) {
+                        setActivePhase('choices');
                       } else {
-                        // Exit public viewer mode back to signing desk
                         setSharedPlan(null);
                         setShareInfoMessage(null);
                         setActivePhase('journal');
@@ -864,26 +1025,39 @@ export default function App() {
                     }}
                     onSavePlan={handleSavePlan}
                     onRemixDay={handleRemixDay}
+                    onSwapActivity={handleSwapActivity}
+                    onChangeHotel={(hotel) => setSelectedHotel(hotel)}
+                    swappingSlotKey={swappingSlotKey}
                     isRemixing={isRemixing}
                     remixError={remixError}
                     isSharedView={!!sharedPlan}
                     onClonePlan={handleClonePlan}
                     userLoggedIn={!!user}
+                    userEmail={user?.email}
+                    activePlanId={activePlanId}
                   />
                 </ErrorBoundary>
               )}
             </div>
-          )}
-
-        </AnimatePresence>
+          </AnimatePresence>
+        )}
       </main>
 
-      {/* Footer credits and details */}
-      <footer className="bg-white border-t border-gray-100 py-6 text-center text-xs text-gray-400">
-        <div className="max-w-7xl mx-auto px-4">
-          <p>© 2026 Aventtur Companion Services. All customized routes structured via elite Gemini 3.5 Models.</p>
-        </div>
-      </footer>
+      {/* Footer credits and trust links (only shown in authenticated/workspace views; landing page uses SiteFooter) */}
+      {(user || sharedPlan) && (
+        <footer className="bg-white border-t border-slate-200/70 py-6 text-xs text-slate-500">
+          <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <p>&copy; 2026 Aventtur. Personalized travel planning &amp; offline trip journal.</p>
+            <nav aria-label="Footer legal navigation" className="flex flex-wrap items-center justify-center gap-4">
+              <Link href="/about" className="hover:text-slate-900 transition-colors">About</Link>
+              <Link href="/contact" className="hover:text-slate-900 transition-colors">Contact</Link>
+              <Link href="/privacy" className="hover:text-slate-900 transition-colors">Privacy</Link>
+              <Link href="/terms" className="hover:text-slate-900 transition-colors">Terms</Link>
+              <Link href="/affiliate-disclosure" className="hover:text-slate-900 transition-colors">Affiliate Disclosure</Link>
+            </nav>
+          </div>
+        </footer>
+      )}
 
     </div>
   );

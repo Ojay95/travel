@@ -1,9 +1,12 @@
 {
-  "projectId": "gen-lang-client-0453398820",
-  "appId": "1:890011967581:web:23a861b11a6e7337cbadb4",
-  "apiKey": "AIzaSyCeR2oWj9lnqPvt-skaxQEJdM2AUR6VsvU",
-  "authDomain": "gen-lang-client-0453398820.firebaseapp.com",
-  "storageBucket": "gen-lang-client-0453398820.firebasestorage.app",
-  "messagingSenderId": "890011967581",
-  "measurementId": "G-0KKFPFPSB3"
+  "projectId": "modern-portal-tsjh2",
+  "appId": "1:786322830967:web:bae0f0f2cd6284fb3eb872",
+  "apiKey": "AIzaSyDZViTCttwzqFWF7ajRJs472abADISF13g",
+  "authDomain": "modern-portal-tsjh2.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-travel-1b3d148e-e2a1-4e6c-9a18-c964c4e34563",
+  "storageBucket": "modern-portal-tsjh2.firebasestorage.app",
+  "messagingSenderId": "786322830967",
+  "measurementId": "",
+  "oAuthClientId": "786322830967-pg0o9b7t30pjo6c2kgib7v93qf8kf60o.apps.googleusercontent.com",
+  "recaptchaSiteKey": ""
 }

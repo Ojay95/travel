@@ -2,27 +2,152 @@
   "entities": {
     "Plan": {
       "title": "Travel Plan",
-      "description": "A saved AI-molded travel itinerary plan with flight cost indicators, lodging selections and daily companion activity programs.",
+      "description": "A saved AI-generated travel itinerary plan with estimated flight costs, lodging tier selection, and daily schedule.",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "title": { "type": "string" },
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 256 },
         "destination": { "type": "object" },
         "selectedHotel": { "type": "object" },
         "daysCount": { "type": "number" },
         "itinerary": { "type": "array" },
         "userInputs": { "type": "object" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "userId": { "type": "string" },
-        "userEmail": { "type": "string", "format": "email" }
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 256 }
       },
-      "required": ["id", "title", "destination", "selectedHotel", "daysCount", "itinerary", "userInputs", "userId", "userEmail"]
+      "required": ["id", "title", "destination", "selectedHotel", "daysCount", "itinerary", "userInputs", "createdAt", "userId", "userEmail"]
+    },
+    "TrafficLog": {
+      "title": "Consented Traffic Log",
+      "description": "Consented visit telemetry event recorded only after the user grants analytics consent.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "referrer": { "type": "string", "maxLength": 512 },
+        "source": { "type": "string", "maxLength": 128 },
+        "device": { "type": "string", "enum": ["Desktop", "Mobile", "Tablet"], "maxLength": 16 },
+        "country": { "type": "string", "maxLength": 128 },
+        "countryCode": { "type": "string", "maxLength": 8 },
+        "city": { "type": "string", "maxLength": 128 },
+        "path": { "type": "string", "maxLength": 256 },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "referrer", "source", "device", "country", "countryCode", "city", "path", "timestamp"]
+    },
+    "AffiliateClick": {
+      "title": "Outbound Affiliate Click",
+      "description": "Click tracking record created when a traveler follows an approved outbound partner redirect.",
+      "type": "object",
+      "properties": {
+        "dest": { "type": "string", "maxLength": 1024 },
+        "subId": { "type": "string", "maxLength": 128 },
+        "destinationCity": { "type": "string", "maxLength": 64 },
+        "travelType": { "type": "string", "maxLength": 32 },
+        "session": { "type": "string", "maxLength": 64 },
+        "payout": { "type": "number" },
+        "brand": { "type": "string", "maxLength": 64 },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dest", "subId", "destinationCity", "travelType", "session", "payout", "brand", "timestamp"]
+    },
+    "AdminUser": {
+      "title": "Administrator Record",
+      "description": "Allowlisted administrator account UID granted access to analytics logs.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 256 },
+        "role": { "type": "string", "enum": ["admin"], "maxLength": 16 }
+      },
+      "required": ["email", "role"]
+    },
+    "PlannerEvent": {
+      "title": "AI Planner Operational Event",
+      "description": "Anonymized operational demand and reliability telemetry recorded from server AI planner endpoints.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "enum": ["find_destinations", "generate_itinerary", "remix_day"], "maxLength": 32 },
+        "status": { "type": "string", "enum": ["success", "error", "rate_limited"], "maxLength": 16 },
+        "destination": { "type": "string", "maxLength": 128 },
+        "origin": { "type": "string", "maxLength": 128 },
+        "budgetCategory": { "type": "string", "maxLength": 32 },
+        "companions": { "type": "string", "maxLength": 32 },
+        "durationDays": { "type": "number" },
+        "latencyMs": { "type": "number" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "status", "destination", "origin", "budgetCategory", "companions", "durationDays", "latencyMs", "timestamp"]
+    },
+    "BlogPost": {
+      "title": "Travel Blog Post",
+      "description": "Editorial travel article managed by admins in Blog CMS and publicly readable once published.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-z0-9\\-]+$" },
+        "slug": { "type": "string", "maxLength": 128, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "maxLength": 180 },
+        "excerpt": { "type": "string", "maxLength": 400 },
+        "contentMarkdown": { "type": "string", "maxLength": 60000 },
+        "category": { "type": "string", "enum": ["Destination Guides", "Budget Tips", "Itineraries", "Travel Logistics"], "maxLength": 40 },
+        "tags": { "type": "array" },
+        "featuredDestination": { "type": "string", "maxLength": 128 },
+        "coverImageUrl": { "type": "string", "maxLength": 1024 },
+        "coverImageAlt": { "type": "string", "maxLength": 200 },
+        "seoTitle": { "type": "string", "maxLength": 160 },
+        "seoDescription": { "type": "string", "maxLength": 260 },
+        "authorName": { "type": "string", "maxLength": 80 },
+        "readingTimeMinutes": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "published"], "maxLength": 16 },
+        "publishedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "slug",
+        "title",
+        "excerpt",
+        "contentMarkdown",
+        "category",
+        "tags",
+        "featuredDestination",
+        "coverImageUrl",
+        "coverImageAlt",
+        "seoTitle",
+        "seoDescription",
+        "authorName",
+        "readingTimeMinutes",
+        "status",
+        "publishedAt",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
     "/plans/{planId}": {
       "schema": "Plan",
       "description": "Collection of traveler vacation itineraries"
+    },
+    "/traffic_logs/{logId}": {
+      "schema": "TrafficLog",
+      "description": "Consented site traffic logs readable and deletable only by administrators"
+    },
+    "/affiliate_clicks/{clickId}": {
+      "schema": "AffiliateClick",
+      "description": "Outbound partner click logs readable and deletable only by administrators"
+    },
+    "/admins/{adminId}": {
+      "schema": "AdminUser",
+      "description": "Administrator directory used for RBAC verification"
+    },
+    "/planner_events/{eventId}": {
+      "schema": "PlannerEvent",
+      "description": "AI planner demand and endpoint reliability logs readable and deletable only by administrators"
+    },
+    "/blog_posts/{postId}": {
+      "schema": "BlogPost",
+      "description": "SEO travel blog articles with public read access when published and admin-only CMS writes"
     }
   }
 }

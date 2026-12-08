@@ -38,3 +38,61 @@ export async function verifyUserToken(req: NextRequest): Promise<string | null> 
   }
   return null;
 }
+
+const BOOTSTRAP_ADMIN_EMAIL = "iamojay89@gmail.com";
+
+/**
+ * Verify that the incoming request carries a valid Firebase ID token belonging
+ * to a verified administrator (bootstrap admin email or /admins/{uid} record).
+ */
+export async function verifyAdminToken(
+  req: NextRequest
+): Promise<{ uid: string; email: string } | null> {
+  const authHeader = req.headers.get("Authorization");
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return null;
+  }
+  const token = authHeader.substring(7).trim();
+  if (!token) {
+    return null;
+  }
+
+  try {
+    const firebaseApiKey = firebaseConfig.apiKey;
+    const verifyRes = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${firebaseApiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken: token }),
+      }
+    );
+    if (!verifyRes.ok) {
+      return null;
+    }
+    const data = await verifyRes.json();
+    const user = data?.users?.[0];
+    if (!user || !user.emailVerified || !user.localId || !user.email) {
+      return null;
+    }
+
+    const normalizedEmail = String(user.email).toLowerCase();
+    if (normalizedEmail === BOOTSTRAP_ADMIN_EMAIL) {
+      return { uid: String(user.localId), email: normalizedEmail };
+    }
+
+    const dbId = (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId || "(default)";
+    const adminDocUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/${encodeURIComponent(dbId)}/documents/admins/${encodeURIComponent(user.localId)}?key=${firebaseApiKey}`;
+    const adminRes = await fetch(adminDocUrl, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (adminRes.ok) {
+      return { uid: String(user.localId), email: normalizedEmail };
+    }
+  } catch (err) {
+    console.error("[Auth Server] Admin verification error:", err);
+  }
+
+  return null;
+}
+

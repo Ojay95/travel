@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
+import { Compass, ExternalLink } from 'lucide-react';
 import { generateTravelpayoutsLink, constructSubId } from '../lib/travelpayouts';
+import { trackEvent } from '../lib/analytics';
 
 interface TripadvisorEnrichmentProps {
   locationName: string;
@@ -9,20 +11,33 @@ interface TripadvisorEnrichmentProps {
   session: string;
 }
 
+interface EnrichmentResult {
+  verified?: boolean;
+  rating?: number;
+  reviewsCount?: number;
+  url: string;
+  photo?: string;
+}
+
+const enrichmentCache = new Map<string, EnrichmentResult>();
+
 export default function TripadvisorEnrichment({
   locationName,
   destinationName,
   session
 }: TripadvisorEnrichmentProps) {
-  const [data, setData] = useState<{
-    rating: number;
-    reviewsCount: number;
-    url: string;
-    photo?: string;
-  } | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = `${locationName}::${destinationName}`;
+  const [data, setData] = useState<EnrichmentResult | null>(() => enrichmentCache.get(cacheKey) || null);
+  const [loading, setLoading] = useState(!enrichmentCache.has(cacheKey));
 
   useEffect(() => {
+    const cached = enrichmentCache.get(cacheKey);
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+      return;
+    }
+
     let active = true;
     const fetchEnrichment = async () => {
       try {
@@ -30,6 +45,7 @@ export default function TripadvisorEnrichment({
         const res = await fetch(`/api/enrich-location?query=${encodeURIComponent(query)}`);
         const json = await res.json();
         if (active && res.ok) {
+          enrichmentCache.set(cacheKey, json);
           setData(json);
         }
       } catch (err) {
@@ -43,7 +59,7 @@ export default function TripadvisorEnrichment({
     return () => {
       active = false;
     };
-  }, [locationName, destinationName]);
+  }, [cacheKey, locationName, destinationName]);
 
   const renderBubbles = (rating: number) => {
     return (
@@ -56,10 +72,10 @@ export default function TripadvisorEnrichment({
             <span
               key={i}
               className={`w-2.5 h-2.5 rounded-full border border-emerald-600 inline-block ${
-                isFull 
-                  ? 'bg-emerald-600' 
-                  : isHalf 
-                  ? 'bg-gradient-to-r from-emerald-600 via-emerald-600 to-transparent' 
+                isFull
+                  ? 'bg-emerald-600'
+                  : isHalf
+                  ? 'bg-gradient-to-r from-emerald-600 via-emerald-600 to-transparent'
                   : 'bg-transparent'
               }`}
             />
@@ -73,59 +89,59 @@ export default function TripadvisorEnrichment({
     return (
       <div className="inline-flex items-center gap-2.5 px-3 py-1.5 bg-slate-50 border border-slate-200/60 rounded-xl animate-pulse text-slate-400 select-none">
         <span className="w-4 h-4 rounded-full bg-slate-200" />
-        <span className="w-14 h-3 bg-slate-200 rounded" />
-        <div className="w-[1.5px] h-3.5 bg-slate-200" />
-        <span className="w-10 h-3 bg-slate-200 rounded" />
+        <span className="w-16 h-3 bg-slate-200 rounded" />
       </div>
     );
   }
 
-  // Generate client-side fallback if fetch failed or returned null
-  const getClientFallback = () => {
-    const query = `${locationName}, ${destinationName}`;
-    let hash = 0;
-    for (let i = 0; i < query.length; i++) {
-      hash = query.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    const ratings = [4.0, 4.5, 5.0];
-    const rating = ratings[Math.abs(hash % 3)];
-    const reviewsCount = 150 + Math.abs(hash % 1800);
-    const url = `https://www.tripadvisor.com/Search?q=${encodeURIComponent(query)}`;
-    return { rating, reviewsCount, url };
-  };
-
-  const activeData = data || getClientFallback();
-
-  // Generate trackable redirect URL
+  const fallbackSearchUrl = `https://www.tripadvisor.com/Search?q=${encodeURIComponent(`${locationName}, ${destinationName}`)}`;
+  const targetUrl = data?.url || fallbackSearchUrl;
   const subId = constructSubId(destinationName, 'tripadvisor', session);
-  const trackedUrl = generateTravelpayoutsLink(activeData.url, subId);
+  const trackedUrl = generateTravelpayoutsLink(targetUrl, subId);
+  const hasVerifiedRating = Boolean(
+    data?.verified && typeof data.rating === 'number' && typeof data.reviewsCount === 'number'
+  );
 
   return (
     <a
       href={trackedUrl}
       target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex items-center gap-2.5 px-3 py-1.5 bg-emerald-50/70 hover:bg-emerald-100/70 border border-emerald-200/50 hover:border-emerald-350/50 rounded-xl transition shadow-xs group select-none text-slate-800 font-sans"
-      title="View reviews on Tripadvisor (Affiliate link)"
+      rel="sponsored noopener noreferrer"
+      onClick={(e) => {
+        e.stopPropagation();
+        trackEvent('outbound_booking_click', {
+          partner_type: 'tripadvisor',
+          item_label: locationName,
+          destination: destinationName,
+        });
+      }}
+      className="inline-flex items-center gap-2.5 px-3 py-1.5 bg-emerald-50/70 hover:bg-emerald-100/70 border border-emerald-200/60 hover:border-emerald-300 rounded-xl transition shadow-xs group select-none text-slate-800 font-sans"
+      title="Search live reviews on Tripadvisor"
     >
-      <div className="flex items-center gap-1 select-none">
-        {/* Tripadvisor Icon/Mark mimic */}
-        <span className="w-5 h-5 rounded-full bg-[#34e0a1] text-slate-950 font-black text-[9.5px] flex items-center justify-center border border-slate-950/10 leading-none">
-          🦉
+      <div className="flex items-center gap-1.5 select-none">
+        <span className="w-5 h-5 rounded-full bg-[#34e0a1] text-slate-950 flex items-center justify-center border border-slate-950/10">
+          <Compass className="w-3 h-3 stroke-[2.5]" />
         </span>
         <span className="font-black text-slate-900 text-xs tracking-tight">
           Tripadvisor
         </span>
       </div>
-      
-      <div className="w-[1.5px] h-3.5 bg-emerald-250 self-center" />
-      
-      <div className="flex items-center gap-1.5">
-        {renderBubbles(activeData.rating)}
-        <span className="text-slate-600 font-mono text-xs font-bold leading-none">
-          {activeData.rating.toFixed(1)} ({activeData.reviewsCount.toLocaleString()})
+
+      <div className="w-[1.5px] h-3.5 bg-emerald-200 self-center" />
+
+      {hasVerifiedRating ? (
+        <div className="flex items-center gap-1.5">
+          {renderBubbles(data!.rating!)}
+          <span className="text-slate-600 font-mono text-xs font-bold leading-none">
+            {data!.rating!.toFixed(1)} ({data!.reviewsCount!.toLocaleString()})
+          </span>
+        </div>
+      ) : (
+        <span className="inline-flex items-center gap-1 text-emerald-900 font-semibold text-xs leading-none">
+          <span>View Reviews</span>
+          <ExternalLink className="w-3 h-3" />
         </span>
-      </div>
+      )}
     </a>
   );
 }

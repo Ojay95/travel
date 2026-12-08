@@ -1,23 +1,38 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Default-deny safety net
+
+    // Global default-deny safety net
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Helper functions
+    // Core Identity & Path Primitives
     function isSignedIn() {
       return request.auth != null;
     }
 
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
     function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'iamojay89@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
     }
 
     function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 1 && slug.size() <= 128 && slug.matches('^[a-z0-9\\-]+$');
     }
 
     function incoming() {
@@ -28,47 +43,224 @@ service cloud.firestore {
       return resource.data;
     }
 
-    // Schema validation for Plan document
+    // Validation Blueprint: Travel Plan
     function isValidPlan(data) {
-      return data.id is string 
-        && data.id.size() <= 128
-        && data.title is string 
-        && data.title.size() <= 256
-        && data.userId is string 
-        && data.userId.size() <= 128
-        && data.userEmail is string 
-        && data.userEmail.size() <= 256
-        && data.daysCount is int
-        && data.daysCount >= 1
-        && data.daysCount <= 30;
+      return data.keys().hasAll([
+          'id', 'title', 'destination', 'selectedHotel', 'daysCount',
+          'itinerary', 'userInputs', 'createdAt', 'userId', 'userEmail'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'destination', 'selectedHotel', 'daysCount',
+          'itinerary', 'userInputs', 'createdAt', 'userId', 'userEmail'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 256
+        && data.destination is map
+        && data.selectedHotel is map
+        && data.daysCount is int && data.daysCount >= 1 && data.daysCount <= 30
+        && data.itinerary is list && data.itinerary.size() <= 30
+        && (data.itinerary.size() == 0 || data.itinerary[0] is map)
+        && data.userInputs is map
+        && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 64
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.userEmail is string && data.userEmail.size() >= 1 && data.userEmail.size() <= 256;
     }
 
+    // Validation Blueprint: Consented Traffic Log
+    function isValidTrafficLog(data) {
+      return data.keys().hasAll([
+          'userId', 'referrer', 'source', 'device', 'country',
+          'countryCode', 'city', 'path', 'timestamp'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'referrer', 'source', 'device', 'country',
+          'countryCode', 'city', 'path', 'timestamp'
+        ])
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.referrer is string && data.referrer.size() <= 512
+        && data.source is string && data.source.size() >= 1 && data.source.size() <= 128
+        && data.device in ['Desktop', 'Mobile', 'Tablet']
+        && data.country is string && data.country.size() <= 128
+        && data.countryCode is string && data.countryCode.size() <= 8
+        && data.city is string && data.city.size() <= 128
+        && data.path is string && data.path.size() >= 1 && data.path.size() <= 256
+        && data.timestamp is timestamp
+        && data.timestamp == request.time;
+    }
+
+    // Validation Blueprint: Outbound Affiliate Click
+    function isValidAffiliateClick(data) {
+      return data.keys().hasAll([
+          'dest', 'subId', 'destinationCity', 'travelType',
+          'session', 'payout', 'brand', 'timestamp'
+        ])
+        && data.keys().hasOnly([
+          'dest', 'subId', 'destinationCity', 'travelType',
+          'session', 'payout', 'brand', 'timestamp'
+        ])
+        && data.dest is string && data.dest.size() >= 1 && data.dest.size() <= 1024
+        && (data.dest.matches('^https://.*') || data.dest.matches('^http://.*'))
+        && data.subId is string && data.subId.size() <= 128
+        && data.destinationCity is string && data.destinationCity.size() <= 64
+        && data.travelType is string && data.travelType.size() <= 32
+        && data.session is string && data.session.size() <= 64
+        && data.payout is number && data.payout == 0
+        && data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 64
+        && data.timestamp is timestamp
+        && data.timestamp == request.time;
+    }
+
+    // Validation Blueprint: AI Planner Operational Event
+    function isValidPlannerEvent(data) {
+      return data.keys().hasAll([
+          'action', 'status', 'destination', 'origin',
+          'budgetCategory', 'companions', 'durationDays', 'latencyMs', 'timestamp'
+        ])
+        && data.keys().hasOnly([
+          'action', 'status', 'destination', 'origin',
+          'budgetCategory', 'companions', 'durationDays', 'latencyMs', 'timestamp'
+        ])
+        && data.action in ['find_destinations', 'generate_itinerary', 'remix_day']
+        && data.status in ['success', 'error', 'rate_limited']
+        && data.destination is string && data.destination.size() >= 1 && data.destination.size() <= 128
+        && data.origin is string && data.origin.size() >= 1 && data.origin.size() <= 128
+        && data.budgetCategory is string && data.budgetCategory.size() >= 1 && data.budgetCategory.size() <= 32
+        && data.companions is string && data.companions.size() >= 1 && data.companions.size() <= 32
+        && data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 30
+        && data.latencyMs is int && data.latencyMs >= 0 && data.latencyMs <= 600000
+        && data.timestamp is timestamp
+        && data.timestamp == request.time;
+    }
+
+    // Validation Blueprint: Travel Blog Post
+    function isValidBlogPost(data) {
+      return data.keys().hasAll([
+          'id', 'slug', 'title', 'excerpt', 'contentMarkdown', 'category', 'tags',
+          'featuredDestination', 'coverImageUrl', 'coverImageAlt', 'seoTitle',
+          'seoDescription', 'authorName', 'readingTimeMinutes', 'status',
+          'publishedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'slug', 'title', 'excerpt', 'contentMarkdown', 'category', 'tags',
+          'featuredDestination', 'coverImageUrl', 'coverImageAlt', 'seoTitle',
+          'seoDescription', 'authorName', 'readingTimeMinutes', 'status',
+          'publishedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidSlug(data.id)
+        && isValidSlug(data.slug)
+        && data.id == data.slug
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.excerpt is string && data.excerpt.size() <= 400
+        && data.contentMarkdown is string && data.contentMarkdown.size() >= 1 && data.contentMarkdown.size() <= 60000
+        && data.category in ['Destination Guides', 'Budget Tips', 'Itineraries', 'Travel Logistics']
+        && data.tags is list && data.tags.size() <= 10
+        && (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 40))
+        && data.featuredDestination is string && data.featuredDestination.size() <= 128
+        && data.coverImageUrl is string && data.coverImageUrl.size() <= 1024
+        && (
+          data.coverImageUrl.size() == 0 ||
+          data.coverImageUrl.matches('^https://.*') ||
+          data.coverImageUrl.matches('^/images/.*')
+        )
+        && data.coverImageAlt is string && data.coverImageAlt.size() <= 200
+        && data.seoTitle is string && data.seoTitle.size() <= 160
+        && data.seoDescription is string && data.seoDescription.size() <= 260
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.readingTimeMinutes is int && data.readingTimeMinutes >= 1 && data.readingTimeMinutes <= 60
+        && data.status in ['draft', 'published']
+        && data.publishedAt is string && data.publishedAt.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Administrator Registry (Read-only for self or admins; managed out-of-band)
+    match /admins/{adminId} {
+      allow get: if isOwner(adminId) || isAdmin();
+      allow list, create, update, delete: if false;
+    }
+
+    // User Vacation Plans
     match /plans/{planId} {
-      allow get: if true; // Public access for direct plan sharing (by specific ID)
-      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
-      
-      allow create: if isSignedIn() 
+      allow get: if isValidId(planId);
+      allow list: if isVerifiedUser() && resource.data.userId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
         && isValidId(planId)
         && isValidPlan(incoming())
-        && incoming().userId == request.auth.uid;
-        
-      allow update: if isSignedIn()
+        && incoming().userId == request.auth.uid
+        && incoming().id == planId;
+
+      allow update: if isVerifiedUser()
         && isValidId(planId)
         && isValidPlan(incoming())
-        && existing().userId == request.auth.uid
-        && incoming().userId == request.auth.uid;
-        
-      allow delete: if isSignedIn()
-        && isOwner(existing().userId);
+        && (
+          isAdmin() || (
+            existing().userId == request.auth.uid
+            && incoming().userId == existing().userId
+            && incoming().id == existing().id
+            && incoming().createdAt == existing().createdAt
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'destination', 'selectedHotel', 'daysCount',
+              'itinerary', 'userInputs', 'userEmail'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() || (isValidId(planId) && isOwner(existing().userId));
     }
 
+    // Consented Traffic Telemetry (Admin-only read & delete; immutable strict-schema create)
     match /traffic_logs/{logId} {
-      allow read, write: if true;
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) && isValidTrafficLog(incoming());
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(logId);
     }
 
+    // Outbound Partner Clicks (Admin-only read & delete; immutable strict-schema create)
     match /affiliate_clicks/{clickId} {
-      allow read, write: if true;
+      allow get, list: if isAdmin();
+      allow create: if isValidId(clickId) && isValidAffiliateClick(incoming());
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(clickId);
+    }
+
+    // AI Planner Demand & Health Telemetry (Admin-only read & delete; immutable strict-schema create)
+    match /planner_events/{eventId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(eventId) && isValidPlannerEvent(incoming());
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(eventId);
+    }
+
+    // Editorial Travel Blog Posts (Published readable by public/SSR; Drafts & writes Admin-only)
+    match /blog_posts/{postId} {
+      allow get: if (isValidSlug(postId) && (resource == null || existing().status == 'published')) || isAdmin();
+      allow list: if (resource.data.status == 'published') || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidSlug(postId)
+        && isValidBlogPost(incoming())
+        && incoming().id == postId
+        && incoming().slug == postId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidSlug(postId)
+        && isValidBlogPost(incoming())
+        && incoming().id == existing().id
+        && incoming().slug == existing().slug
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'excerpt', 'contentMarkdown', 'category', 'tags',
+          'featuredDestination', 'coverImageUrl', 'coverImageAlt',
+          'seoTitle', 'seoDescription', 'authorName', 'readingTimeMinutes',
+          'status', 'publishedAt', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidSlug(postId);
     }
   }
 }
-

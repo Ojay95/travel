@@ -10,6 +10,8 @@ export interface Destination {
   id: string;
   name: string;
   country: string;
+  originIata?: string;
+  destinationIata?: string;
   matchScore: number;
   tagline: string;
   description: string;
@@ -21,6 +23,13 @@ export interface Destination {
     maxPrice: number;
     advice: string;
   };
+  liveFlightBaseline?: {
+    price: number;
+    airline?: string;
+    currency: string;
+    source: string;
+    departureAt?: string;
+  };
   recommendedHotels: RecommendedHotel[];
 }
 
@@ -30,6 +39,9 @@ export interface Activity {
   description: string;
   estimatedCost: number;
   locationName: string;
+  neighborhood?: string;
+  bookingCategory?: 'free_walk' | 'ticketed_tour';
+  completed?: boolean;
 }
 
 export interface RecommendedFood {
@@ -38,6 +50,7 @@ export interface RecommendedFood {
   specialtyDetails: string;
   avgCost: number;
   venueRecommendation: string;
+  completed?: boolean;
 }
 
 export interface ItineraryDay {
@@ -52,9 +65,14 @@ export interface ItineraryDay {
 export interface UserInputs {
   origin: string;
   duration: number;
+  startDate?: string;
+  endDate?: string;
   companions: 'Solo' | 'Couple' | 'Family' | 'Friends';
+  adults?: number;
+  children?: number;
   interests: string[];
   budgetCategory: 'Budget' | 'Midrange' | 'Luxury';
+  targetBudget?: number;
   additionalDetails: string;
   specificDestination?: string;
 }
@@ -69,3 +87,50 @@ export interface VacationPlan {
   userInputs: UserInputs;
   createdAt: string;
 }
+
+export type BlogCategory =
+  | 'Destination Guides'
+  | 'Budget Tips'
+  | 'Itineraries'
+  | 'Travel Logistics';
+
+export type BlogStatus = 'draft' | 'published';
+
+export interface BlogPost {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  contentMarkdown: string;
+  category: BlogCategory;
+  tags: string[];
+  featuredDestination: string;
+  coverImageUrl: string;
+  coverImageAlt: string;
+  seoTitle: string;
+  seoDescription: string;
+  authorName: string;
+  readingTimeMinutes: number;
+  status: BlogStatus;
+  publishedAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BlogPostInput {
+  slug: string;
+  title: string;
+  excerpt: string;
+  contentMarkdown: string;
+  category: BlogCategory;
+  tags: string[];
+  featuredDestination: string;
+  coverImageUrl: string;
+  coverImageAlt: string;
+  seoTitle: string;
+  seoDescription: string;
+  authorName: string;
+  status: BlogStatus;
+  publishedAt?: string;
+}
+

@@ -1,22 +1,27 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import {
   Compass, Mail, User, Shield, CheckCircle,
   Star, ArrowRight, Eye, EyeOff, Globe,
   Sparkles, Check, ChevronRight, Play, Lock,
   Calendar, Users, DollarSign, Laptop, MapPin,
   Phone, HelpCircle, ShieldCheck, Database, FileText, Menu, X,
-  ChevronDown, Map
+  ChevronDown, Map, BookOpen
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import { auth } from "../lib/firebase";
 import AventurLogo from "./AventurLogo";
+import SiteFooter from "./SiteFooter";
+import { LANDING_FAQS } from "../lib/seo";
+import { trackEvent } from "../lib/analytics";
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signInWithPopup,
   GoogleAuthProvider,
+  getAdditionalUserInfo,
   updateProfile,
   sendEmailVerification,
   signOut
@@ -24,9 +29,10 @@ import {
 
 interface AventurLandingAuthProps {
   onAuthSuccess: (user: { name: string; email: string }) => void;
+  onContinueAsGuest?: () => void;
 }
 
-export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuthProps) {
+export default function AventurLandingAuth({ onAuthSuccess, onContinueAsGuest }: AventurLandingAuthProps) {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
@@ -41,84 +47,71 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
   // Custom hero prompt state
   const [heroPrompt, setHeroPrompt] = useState("");
 
-  // FAQ Accordion index
-  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(null);
-
   React.useEffect(() => {
     if (!isAuthModalOpen) {
       setVerificationSent(false);
     }
   }, [isAuthModalOpen]);
 
+  // [CONFIRM: Destination cards use local WebP copies of Unsplash photos (Unsplash License, no attribution required; confirm if custom photography or photographer credits are preferred)]
   const popularDestinations = [
     {
+      slug: "kyoto-japan",
       name: "Kyoto Sanctuaries",
       country: "Japan",
       season: "Oct - May",
       cost: "$$$",
-      image: "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=600&h=400&q=80",
+      image: "/images/destinations/kyoto-japan.webp",
       highlights: ["Fushimi Inari Torii", "Arashiyama Bamboo Forest", "Zen Gardens"]
     },
     {
+      slug: "serengeti-tanzania",
       name: "Serengeti Savannah",
       country: "Tanzania",
       season: "Jun - Oct",
       cost: "$$$$",
-      image: "https://images.unsplash.com/photo-1516426122078-c23e76319801?auto=format&fit=crop&w=600&h=400&q=80",
+      image: "/images/destinations/serengeti-tanzania.webp",
       highlights: ["Nile River Crossings", "Big Five Safaris", "Glamping Tents"]
     },
     {
+      slug: "machu-picchu-peru",
       name: "Machu Picchu Citadel",
       country: "Peru",
       season: "May - Sep",
       cost: "$$",
-      image: "https://images.unsplash.com/photo-1526392060635-9d6019884377?auto=format&fit=crop&w=600&h=400&q=80",
+      image: "/images/destinations/machu-picchu-peru.webp",
       highlights: ["Inca Trail Paths", "Sacred Valley Hikes", "Sun Gate Vibe"]
     },
     {
+      slug: "santorini-greece",
       name: "Santorini Horizon",
       country: "Greece",
       season: "Jun - Sep",
       cost: "$$$$",
-      image: "https://images.unsplash.com/photo-1533105079780-92b9be482077?auto=format&fit=crop&w=600&h=400&q=80",
+      image: "/images/destinations/santorini-greece.webp",
       highlights: ["Oia Caldera Sunset", "Volcano Catamaran", "Blue Dome Villas"]
     },
     {
+      slug: "petra-jordan",
       name: "Petra Rock Gorges",
       country: "Jordan",
       season: "Mar - May",
       cost: "$$$",
-      image: "https://images.unsplash.com/photo-1541432901042-2d8bd64b4a9b?auto=format&fit=crop&w=600&h=400&q=80",
+      image: "/images/destinations/petra-jordan.webp",
       highlights: ["Al-Khazneh Treasury", "Siq Canyon Walk", "Monastery Trails"]
     },
     {
+      slug: "queenstown-new-zealand",
       name: "Queenstown Alpines",
       country: "New Zealand",
       season: "Nov - Apr",
       cost: "$$$",
-      image: "https://images.unsplash.com/photo-1508739773434-c26b3d09e071?auto=format&fit=crop&w=600&h=400&q=80",
+      image: "/images/destinations/queenstown-new-zealand.webp",
       highlights: ["Milford Sound Fiord", "Glacial Lake Cruise", "Adrenaline Jumps"]
     }
   ];
 
-  const faqs = [
-    {
-      question: "How does the AI create my travel itinerary?",
-      answer: "Aventtur combines advanced LLMs with real-time flight and hotel data. It analyzes your travel dates, departure city, budget, and personal preferences to map out optimized daily schedules."
-    },
-    {
-      question: "Can I customize or modify my trip after it is generated?",
-      answer: "Yes! Every generated itinerary is fully editable. You can swap out individual activities, adjust stay lengths, or request a complete day-by-day remix with a single click."
-    },
-    {
-      question: "Are hotel and flight prices accurate?",
-      answer: "We pull directly from verified partners like Booking.com and global flight search networks to provide realistic price estimates for your origin city and selected dates."
-    },
-    {
-      question: "Can I view my saved itineraries offline?",
-      answer: "Yes. All saved trips are cached securely in your browser's storage, allowing you to access hotel details, activity addresses, and travel routes without an active internet connection."
-    }
-  ];
+  const faqs = LANDING_FAQS;
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -140,6 +133,7 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         await updateProfile(userCredential.user, { displayName: name });
         await sendEmailVerification(userCredential.user);
+        trackEvent("sign_up", { method: "email" });
         await signOut(auth);
         localStorage.removeItem("aventur_user_session");
         setVerificationSent(true);
@@ -181,7 +175,11 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
     setFormError(null);
     try {
       const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
       const result = await signInWithPopup(auth, provider);
+      if (getAdditionalUserInfo(result)?.isNewUser) {
+        trackEvent("sign_up", { method: "google" });
+      }
       const userObj = result.user;
       const payload = {
         name: userObj.displayName || userObj.email?.split("@")[0] || "Traveler",
@@ -191,7 +189,13 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
       setIsAuthModalOpen(false);
       onAuthSuccess(payload);
     } catch (err: any) {
-      if (err.code !== "auth/popup-closed-by-user" && err.code !== "auth/cancelled-popup-request") {
+      const code = err?.code || "";
+      if (code === "auth/popup-blocked") {
+        setFormError("Google sign-in popup was blocked by your browser or preview frame. Please allow popups or open the site in a new tab.");
+      } else if (code === "auth/unauthorized-domain") {
+        const host = typeof window !== "undefined" ? window.location.hostname : "this domain";
+        setFormError(`Google sign-in is not authorized for "${host}". Add this domain in Firebase Authentication settings.`);
+      } else if (code !== "auth/popup-closed-by-user" && code !== "auth/cancelled-popup-request") {
         setFormError(err.message || "Failed to authenticate via Google.");
       }
     } finally {
@@ -199,10 +203,33 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
     }
   };
 
+  const persistHeroPrompt = () => {
+    if (heroPrompt.trim()) {
+      localStorage.setItem("aventur_hero_prompt", heroPrompt.trim());
+    }
+  };
+
+  const handleHeroGenerate = () => {
+    trackEvent("generate_trip_click", {
+      has_prompt: Boolean(heroPrompt.trim()),
+    });
+    persistHeroPrompt();
+    if (onContinueAsGuest) {
+      onContinueAsGuest();
+    } else {
+      setAuthMode("signup");
+      setIsAuthModalOpen(true);
+    }
+  };
+
   const openAuthWithPreselection = (destName: string) => {
     localStorage.setItem("aventur_deep_inspiration", destName);
-    setAuthMode("signup");
-    setIsAuthModalOpen(true);
+    if (onContinueAsGuest) {
+      onContinueAsGuest();
+    } else {
+      setAuthMode("signup");
+      setIsAuthModalOpen(true);
+    }
   };
 
   return (
@@ -212,26 +239,26 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
         <div className="sticky top-4 z-50 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <header className="w-full bg-white/80 backdrop-blur-md border border-slate-200/80 rounded-2xl shadow-sm transition-all">
             <div className="px-4 sm:px-6 h-16 flex items-center justify-between">
-              {/* Header Logo Replacement */}
-              <a href="#" className="flex items-center gap-2">
-                <img
-                    src="/aventtur_logo_no_bg.png"
-                    alt="Aventtur Logo"
-                    className="h-8 w-auto object-contain"
-                />
-              </a>
+              {/* Header Logo */}
+              <Link href="/" className="flex items-center" aria-label="Aventtur home">
+                <AventurLogo size="sm" showTagline={true} />
+              </Link>
               {/* Desktop Nav */}
-              <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
-                <a href="#how-it-works" className="hover:text-blue-600 transition-colors">How It Works</a>
-                <a href="#features" className="hover:text-blue-600 transition-colors">Features</a>
-                <a href="#sample-itinerary" className="hover:text-blue-600 transition-colors">Sample Trip</a>
-                <a href="#inspirations" className="hover:text-blue-600 transition-colors">Destinations</a>
-                <a href="#faq" className="hover:text-blue-600 transition-colors">FAQ</a>
+              <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
+                <a href="#how-it-works" className="hover:text-blue-600 transition-colors whitespace-nowrap">How It Works</a>
+                <a href="#features" className="hover:text-blue-600 transition-colors whitespace-nowrap">Features</a>
+                <Link href="/destinations" className="hover:text-blue-600 transition-colors whitespace-nowrap">Travel Guides</Link>
+                <Link href="/blog" className="hover:text-blue-600 transition-colors whitespace-nowrap">Blog</Link>
+                <a href="#faq" className="hover:text-blue-600 transition-colors whitespace-nowrap">FAQ</a>
               </nav>
 
               <div className="flex items-center gap-3">
                 <button
-                    onClick={() => { setAuthMode("login"); setIsAuthModalOpen(true); }}
+                    onClick={() => {
+                      trackEvent("sign_in_click", { location: "header_desktop" });
+                      setAuthMode("login");
+                      setIsAuthModalOpen(true);
+                    }}
                     className="hidden md:inline-flex px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-sm transition-all"
                 >
                   Sign In
@@ -258,11 +285,16 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
                   >
                     <a href="#how-it-works" onClick={() => setIsMobileMenuOpen(false)} className="block py-2 hover:text-blue-600">How It Works</a>
                     <a href="#features" onClick={() => setIsMobileMenuOpen(false)} className="block py-2 hover:text-blue-600">Features</a>
-                    <a href="#sample-itinerary" onClick={() => setIsMobileMenuOpen(false)} className="block py-2 hover:text-blue-600">Sample Trip</a>
-                    <a href="#inspirations" onClick={() => setIsMobileMenuOpen(false)} className="block py-2 hover:text-blue-600">Destinations</a>
+                    <Link href="/destinations" onClick={() => setIsMobileMenuOpen(false)} className="block py-2 hover:text-blue-600">Travel Guides</Link>
+                    <Link href="/blog" onClick={() => setIsMobileMenuOpen(false)} className="block py-2 hover:text-blue-600">Blog</Link>
                     <a href="#faq" onClick={() => setIsMobileMenuOpen(false)} className="block py-2 hover:text-blue-600">FAQ</a>
                     <button
-                        onClick={() => { setIsMobileMenuOpen(false); setAuthMode("login"); setIsAuthModalOpen(true); }}
+                        onClick={() => {
+                          trackEvent("sign_in_click", { location: "header_mobile" });
+                          setIsMobileMenuOpen(false);
+                          setAuthMode("login");
+                          setIsAuthModalOpen(true);
+                        }}
                         className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl shadow-md transition-all"
                     >
                       Sign In
@@ -292,7 +324,7 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
                 </h1>
 
                 <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto lg:mx-0 leading-relaxed">
-                  Personalized itineraries, real-time cost estimates, and custom travel routes tailored to your budget and travel style.
+                  Tell Aventtur your dates, budget, and travel style to get a day-by-day itinerary with estimated flight and hotel costs in minutes.
                 </p>
 
                 {/* Interactive Quick Generator Form */}
@@ -301,11 +333,17 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
                       type="text"
                       value={heroPrompt}
                       onChange={(e) => setHeroPrompt(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleHeroGenerate();
+                        }
+                      }}
                       placeholder="Where to? (e.g. 5 days in Kyoto under $1,500)"
                       className="flex-1 px-4 py-3 text-sm text-slate-800 focus:outline-none placeholder:text-slate-400 bg-transparent"
                   />
                   <button
-                      onClick={() => { setAuthMode("signup"); setIsAuthModalOpen(true); }}
+                      onClick={handleHeroGenerate}
                       className="px-6 py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl transition-all shadow-md shadow-blue-500/20 flex items-center justify-center gap-2 shrink-0 cursor-pointer"
                   >
                     <span>Generate Trip</span>
@@ -314,14 +352,18 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
                 </div>
 
                 <div className="pt-4 flex flex-wrap items-center justify-center lg:justify-start gap-6 text-xs text-slate-500 font-medium">
-                <span className="flex items-center gap-1.5">
-                  <CheckCircle className="w-4 h-4 text-emerald-500" />
-                  50,000+ Journeys Created
-                </span>
                   <span className="flex items-center gap-1.5">
-                  <CheckCircle className="w-4 h-4 text-emerald-500" />
-                  Trusted in 40+ Countries
-                </span>
+                    <CheckCircle className="w-4 h-4 text-emerald-500" />
+                    No sign-up required to try
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <CheckCircle className="w-4 h-4 text-emerald-500" />
+                    Offline-Ready Trip Journal
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <CheckCircle className="w-4 h-4 text-emerald-500" />
+                    Now in early access
+                  </span>
                 </div>
               </div>
 
@@ -349,8 +391,9 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
                         </div>
                         <div className="text-xs text-slate-400 mt-0.5">Estimated Budget: $1,850 - $2,400</div>
                       </div>
-                      <span className="px-2.5 py-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono font-bold rounded-full">
-                      98% Match
+                      {/* [CONFIRM: Confirm whether to keep "Sample itinerary" label or remove badge] */}
+                      <span className="px-2.5 py-1 bg-blue-500/20 text-blue-300 border border-blue-500/30 text-[10px] font-mono font-bold rounded-full">
+                      Sample itinerary
                     </span>
                     </div>
 
@@ -376,9 +419,17 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
                       </div>
                     </div>
 
-                    <div className="flex gap-2 text-[11px] font-medium text-slate-400">
-                      <span className="px-2.5 py-1 rounded-xl bg-slate-800 border border-slate-700">✓ Booking.com Rates Verified</span>
-                      <span className="px-2.5 py-1 rounded-xl bg-slate-800 border border-slate-700">✓ Flight Route Optimized</span>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-slate-400">
+                      <div className="flex flex-wrap gap-2">
+                        <span className="px-2.5 py-1 rounded-xl bg-slate-800 border border-slate-700">Prices are estimates</span>
+                        <span className="px-2.5 py-1 rounded-xl bg-slate-800 border border-slate-700">AI-generated sample</span>
+                      </div>
+                      <Link
+                        href="/itineraries/7-days-in-japan"
+                        className="text-blue-400 hover:text-blue-300 font-semibold hover:underline"
+                      >
+                        Read full 7-day sample &rarr;
+                      </Link>
                     </div>
                   </div>
 
@@ -417,7 +468,7 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
                 </div>
                 <h3 className="text-lg font-bold text-slate-900">AI Builds Your Itinerary</h3>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  Our models analyze flight rates and hotel tiers to produce a customized daily schedule, budget breakdown, and curated local suggestions.
+                  Itineraries are generated with AI to suggest a customized daily schedule, estimated costs, and lodging options.
                 </p>
               </div>
 
@@ -425,9 +476,9 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
                 <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-sm">
                   3
                 </div>
-                <h3 className="text-lg font-bold text-slate-900">Book & Enjoy the Journey</h3>
+                <h3 className="text-lg font-bold text-slate-900">Review, Save &amp; Book</h3>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  Review verified Booking.com accommodations and live flight searches. Save your itinerary offline and travel with peace of mind.
+                  Open external links to check current hotel and flight pricing, and keep your saved itinerary in your browser journal.
                 </p>
               </div>
             </div>
@@ -440,7 +491,7 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
             <span className="text-xs font-bold uppercase tracking-widest text-blue-600 font-mono">Complete Travel Suite</span>
             <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">Everything You Need to Travel Smarter</h2>
             <p className="text-slate-600 text-sm sm:text-base">
-              Aventtur combines smart AI customization with actual bookings in a single, unified workflow.
+              Aventtur brings AI trip customization, estimated budgets, and external booking links into one workspace.
             </p>
           </div>
 
@@ -449,23 +500,23 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
               <Sparkles className="w-6 h-6 text-blue-600" />
               <h3 className="text-base font-bold text-slate-900">Adaptive Itinerary Generation</h3>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Day-by-day schedules mapped dynamically. Request a remix for any specific day to switch activities or modify timing instantly.
+                Itineraries are generated with AI into day-by-day plans. Request a different version of any day to swap activities or pace.
               </p>
             </div>
 
             <div className="bg-white border border-slate-200 p-6 rounded-2xl space-y-3 hover:shadow-md transition-shadow">
               <DollarSign className="w-6 h-6 text-blue-600" />
-              <h3 className="text-base font-bold text-slate-900">Smart Budget Estimation</h3>
+              <h3 className="text-base font-bold text-slate-900">Estimated Trip Budgets</h3>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Real-time budget ranges for flights and hotel tiers (budget, mid, luxury) from your origin city to avoid unexpected checkout pricing.
+                Estimated cost ranges for flights and hotel tiers (budget, mid, luxury) from your departure city help you plan ahead.
               </p>
             </div>
 
             <div className="bg-white border border-slate-200 p-6 rounded-2xl space-y-3 hover:shadow-md transition-shadow">
               <Laptop className="w-6 h-6 text-blue-600" />
-              <h3 className="text-base font-bold text-slate-900">Offline Itinerary Access</h3>
+              <h3 className="text-base font-bold text-slate-900">Browser Trip Storage</h3>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                All saved plans are stored in your browser's local cache. Pull up hotel names, tickets, and routes with zero network coverage.
+                Saved guest plans are stored locally in your browser so you can open notes and daily schedules offline on your device.
               </p>
             </div>
 
@@ -473,23 +524,17 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
               <MapPin className="w-6 h-6 text-blue-600" />
               <h3 className="text-base font-bold text-slate-900">Accommodation Suggestions</h3>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Curated hotel selections with verified attributes linked directly to Booking.com portals for transparent checkout.
+                Browse suggested stays across budget tiers with outbound links to check live rates and availability on Booking.com.
               </p>
             </div>
 
-            <div className="bg-white border border-slate-200 p-6 rounded-2xl space-y-3 hover:shadow-md transition-shadow">
-              <Compass className="w-6 h-6 text-blue-600" />
-              <h3 className="text-base font-bold text-slate-900">Vetted Local Guides</h3>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Connect directly with licensed native guides in major travel hubs to coordinate customized private tours and skip long lines.
-              </p>
-            </div>
-
+            {/* [CONFIRM: Removed "Vetted Local Guides" feature card because workspace guide profiles/messaging use static demo data with no real guide network] */}
+            {/* [CONFIRM: Replaced "Absolute Privacy First / No invasive tracking / data encryption" with factual storage copy matching Firestore traffic/click logging and IndexedDB/Firebase behavior] */}
             <div className="bg-white border border-slate-200 p-6 rounded-2xl space-y-3 hover:shadow-md transition-shadow">
               <ShieldCheck className="w-6 h-6 text-blue-600" />
-              <h3 className="text-base font-bold text-slate-900">Absolute Privacy First</h3>
+              <h3 className="text-base font-bold text-slate-900">Optional Account Sync</h3>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                No invasive tracking. Data encryption ensures you retain full ownership and control over your personal profile inputs and itineraries.
+                Try the planner without signing up, or sign in to sync saved itineraries with your account and export JSON backups anytime.
               </p>
             </div>
           </div>
@@ -501,10 +546,10 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
 
               <div className="lg:col-span-4 space-y-6">
-                <span className="text-xs font-bold uppercase tracking-widest text-blue-400 font-mono">Product Output</span>
-                <h2 className="text-3xl font-extrabold text-white">Aventtur Itinerary Output</h2>
+                <span className="text-xs font-bold uppercase tracking-widest text-blue-400 font-mono">Sample Itinerary</span>
+                <h2 className="text-3xl font-extrabold text-white">Sample AI Trip Plan</h2>
                 <p className="text-sm text-slate-300 leading-relaxed">
-                  A curated sample of a midrange trip to Japan combining daily activities, flight advice, and verified stays.
+                  Sample itinerary for a midrange trip to Japan for illustration only, not a live quote.
                 </p>
 
                 <div className="space-y-3 border-y border-slate-800 py-4 text-xs font-mono text-slate-300">
@@ -521,6 +566,10 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
                     <span className="font-bold text-emerald-400">$1,850 - $2,400</span>
                   </div>
                 </div>
+
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  Costs are estimates, not live quotes. Check prices with the provider before you book.
+                </p>
 
                 <button
                     onClick={() => { setAuthMode("signup"); setIsAuthModalOpen(true); }}
@@ -566,6 +615,10 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
                     </p>
                   </div>
                 </div>
+
+                <p className="text-[11px] text-slate-400 pt-2 border-t border-slate-800 leading-relaxed">
+                  Itineraries are generated by AI and can contain mistakes. Check opening times, visas and travel advice before you go.
+                </p>
               </div>
 
             </div>
@@ -574,25 +627,37 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
 
         {/* DESTINATION INSPIRATIONS */}
         <section className="py-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 text-left" id="inspirations">
-          <div className="space-y-2">
-            <span className="text-xs font-bold uppercase tracking-widest text-blue-600 font-mono">Curated Escapes</span>
-            <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">Handpicked Worldwide Destinations</h2>
-            <p className="text-sm text-slate-600 max-w-2xl">
-              Select an itinerary concept to pre-populate parameters into your AI vacation planner.
-            </p>
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div className="space-y-2">
+              <span className="text-xs font-bold uppercase tracking-widest text-blue-600 font-mono">Curated Escapes</span>
+              <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">Handpicked Worldwide Destinations</h2>
+              <p className="text-sm text-slate-600 max-w-2xl">
+                Read full seasonal budget guides or pre-populate parameters straight into your AI vacation planner.
+              </p>
+            </div>
+            <Link
+              href="/destinations"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-700 shrink-0"
+            >
+              <span>Explore All Travel Guides</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {popularDestinations.map((dest) => (
-                <div
+                <article
                     key={dest.name}
                     className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-xs hover:shadow-xl hover:border-slate-300 transition-all duration-300 flex flex-col justify-between group"
                 >
                   <div className="relative h-48 overflow-hidden rounded-t-3xl">
                     <img
-                        referrerPolicy="no-referrer"
                         src={dest.image}
-                        alt={dest.name}
+                        alt={`${dest.name}, ${dest.country} — ${dest.highlights[0]} travel highlight`}
+                        width={600}
+                        height={400}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                     <div className="absolute top-3 right-3 bg-slate-900/80 backdrop-blur-md text-white text-[10px] font-bold font-mono px-2.5 py-1 rounded-full">
@@ -603,7 +668,11 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
                   <div className="p-5 space-y-4 flex-1 flex flex-col justify-between">
                     <div>
                       <div className="text-xs font-bold text-blue-600 uppercase font-mono">{dest.country} • {dest.season}</div>
-                      <h3 className="text-lg font-bold text-slate-900 mt-1">{dest.name}</h3>
+                      <h3 className="text-lg font-bold text-slate-900 mt-1">
+                        <Link href={`/destinations/${dest.slug}`} className="hover:text-blue-600 transition-colors">
+                          {dest.name}
+                        </Link>
+                      </h3>
                       <div className="mt-3 flex flex-wrap gap-1.5">
                         {dest.highlights.map((h, i) => (
                             <span key={i} className="text-[10px] bg-slate-100 text-slate-600 px-2.5 py-1 rounded-lg font-medium">
@@ -613,15 +682,25 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
                       </div>
                     </div>
 
-                    <button
-                        onClick={() => openAuthWithPreselection(dest.name)}
-                        className="w-full mt-4 py-2.5 bg-slate-900 hover:bg-blue-600 text-white font-semibold text-xs rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <span>Instant Plan</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="mt-4 flex items-center gap-2">
+                      <button
+                          onClick={() => openAuthWithPreselection(dest.name)}
+                          className="flex-1 py-2.5 bg-slate-900 hover:bg-blue-600 text-white font-semibold text-xs rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <span>Instant Plan</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                      <Link
+                          href={`/destinations/${dest.slug}`}
+                          className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-colors inline-flex items-center gap-1.5 shrink-0"
+                          aria-label={`Read ${dest.name} travel guide`}
+                      >
+                        <BookOpen className="w-3.5 h-3.5 text-blue-600" />
+                        <span>Guide</span>
+                      </Link>
+                    </div>
                   </div>
-                </div>
+                </article>
             ))}
           </div>
         </section>
@@ -637,36 +716,28 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
 
               <div className="space-y-4">
                 {faqs.map((faq, idx) => (
-                    <div
+                    <details
                         key={idx}
-                        className="border border-slate-200 rounded-2xl overflow-hidden transition-colors"
+                        className="group border border-slate-200 rounded-2xl overflow-hidden transition-colors"
                     >
-                      <button
-                          onClick={() => setOpenFaqIdx(openFaqIdx === idx ? null : idx)}
-                          className="w-full p-5 text-left font-bold text-slate-900 flex justify-between items-center bg-slate-50/50 hover:bg-slate-50 transition-colors cursor-pointer"
+                      <summary
+                          className="w-full p-5 text-left font-bold text-slate-900 flex justify-between items-center gap-4 bg-slate-50/50 hover:bg-slate-50 transition-colors cursor-pointer list-none [&::-webkit-details-marker]:hidden"
                       >
                         <span className="text-sm sm:text-base">{faq.question}</span>
-                        <ChevronDown className={`w-5 h-5 text-slate-500 transition-transform ${openFaqIdx === idx ? "rotate-180" : ""}`} />
-                      </button>
-                      {openFaqIdx === idx && (
-                          <div className="p-5 text-xs sm:text-sm text-slate-600 leading-relaxed bg-white border-t border-slate-100">
-                            {faq.answer}
-                          </div>
-                      )}
-                    </div>
+                        <ChevronDown className="w-5 h-5 text-slate-500 transition-transform group-open:rotate-180 shrink-0" />
+                      </summary>
+                      <div className="p-5 text-xs sm:text-sm text-slate-600 leading-relaxed bg-white border-t border-slate-100">
+                        {faq.answer}
+                      </div>
+                    </details>
                 ))}
               </div>
             </div>
           </div>
         </section>
 
-        {/* FOOTER WITH ROUNDED CONTAINER */}
-        <footer className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12">
-          <div className="bg-slate-950 text-slate-400 py-10 px-8 rounded-3xl border border-slate-800 text-xs flex flex-col sm:flex-row justify-between items-center gap-6">
-            <AventurLogo size="sm" light showTagline={false} />
-            <p>© {new Date().getFullYear()} Aventtur. All rights reserved.</p>
-          </div>
-        </footer>
+        {/* FOOTER WITH TRUST, LEGAL & SEO LINKS */}
+        <SiteFooter />
 
         {/* AUTHENTICATION MODAL */}
         <AnimatePresence>
@@ -783,6 +854,20 @@ export default function AventurLandingAuth({ onAuthSuccess }: AventurLandingAuth
                           <Globe className="w-4 h-4 text-blue-500" />
                           <span>Continue with Google</span>
                         </button>
+
+                        {onContinueAsGuest && (
+                          <button
+                              type="button"
+                              onClick={() => {
+                                persistHeroPrompt();
+                                setIsAuthModalOpen(false);
+                                onContinueAsGuest();
+                              }}
+                              className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-all cursor-pointer"
+                          >
+                            Continue as Guest (Local Storage)
+                          </button>
+                        )}
 
                         <div className="text-center text-xs text-slate-500 pt-2">
                           {authMode === "login" ? (

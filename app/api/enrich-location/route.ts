@@ -1,33 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { enrichLocationLimiter } from "@/src/lib/ratelimit";
 
-const fallbackImages = [
-  "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=600&q=80",
-  "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80",
-  "https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=600&q=80",
-  "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80",
-  "https://images.unsplash.com/photo-1472214222555-d40d524a0022?auto=format&fit=crop&w=600&q=80"
-];
-
-function getDeterministicMock(query: string) {
-  // Generate stable mock values based on the query string hash
-  let hash = 0;
-  for (let i = 0; i < query.length; i++) {
-    hash = query.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  const ratingIndex = Math.abs(hash % 3); // 4.0, 4.5, 5.0
-  const ratings = [4.0, 4.5, 5.0];
-  const rating = ratings[ratingIndex];
-
-  const reviewsCount = 150 + Math.abs(hash % 1800); // 150 to 1950 reviews
-  const imageIndex = Math.abs(hash % fallbackImages.length);
-  const photo = fallbackImages[imageIndex];
-
-  const searchUrl = `https://www.tripadvisor.com/Search?q=${encodeURIComponent(query)}`;
-
-  return { rating, reviewsCount, url: searchUrl, photo };
-}
-
 export async function GET(req: NextRequest) {
   try {
     // Rate Limiting Check (Resilient Bypass on Connection/Config Failures)
@@ -52,6 +25,7 @@ export async function GET(req: NextRequest) {
     } catch (ratelimitError) {
       console.warn("[Rate Limit] enrich-location rate limiting check bypassed:", ratelimitError);
     }
+
     const { searchParams } = new URL(req.url);
     const query = searchParams.get("query");
 
@@ -59,33 +33,30 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Missing query parameter." }, { status: 400 });
     }
 
+    const trimmedQuery = query.trim().slice(0, 160);
+    const fallbackSearchUrl = `https://www.tripadvisor.com/Search?q=${encodeURIComponent(trimmedQuery)}`;
+
     const responseHeaders = new Headers();
     responseHeaders.set("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=43200");
 
-    // 2. Fetch TripAdvisor API
     const apiKey = process.env.TRIPADVISOR_API_KEY;
     if (apiKey) {
       try {
-        console.log(`[TripAdvisor API] Querying live API for: ${query}`);
-        
-        // Search Location ID
         const searchRes = await fetch(
-          `https://api.content.tripadvisor.com/api/v1/location/search?key=${apiKey}&searchQuery=${encodeURIComponent(query)}&language=en`,
+          `https://api.content.tripadvisor.com/api/v1/location/search?key=${apiKey}&searchQuery=${encodeURIComponent(trimmedQuery)}&language=en`,
           { headers: { accept: "application/json" } }
         );
         const searchData = await searchRes.json();
-        
+
         if (searchData.data && searchData.data.length > 0) {
           const locationId = searchData.data[0].location_id;
 
-          // Fetch Location Details
           const detailsRes = await fetch(
             `https://api.content.tripadvisor.com/api/v1/location/${locationId}/details?key=${apiKey}&language=en&currency=USD`,
             { headers: { accept: "application/json" } }
           );
           const detailsData = await detailsRes.json();
 
-          // Fetch Location Photos
           let photoUrl = "";
           try {
             const photosRes = await fetch(
@@ -101,22 +72,35 @@ export async function GET(req: NextRequest) {
             console.warn("[TripAdvisor API] Photo fetch failed:", photoError);
           }
 
-          const result = {
-            rating: parseFloat(detailsData.rating) || 4.5,
-            reviewsCount: parseInt(detailsData.num_reviews) || 280,
-            url: detailsData.web_url || `https://www.tripadvisor.com/Search?q=${encodeURIComponent(query)}`,
-            photo: photoUrl || getDeterministicMock(query).photo
-          };
+          const parsedRating = parseFloat(detailsData.rating);
+          const parsedReviews = parseInt(detailsData.num_reviews, 10);
 
-          return NextResponse.json(result, { headers: responseHeaders });
+          if (!Number.isNaN(parsedRating) && !Number.isNaN(parsedReviews)) {
+            return NextResponse.json(
+              {
+                verified: true,
+                rating: parsedRating,
+                reviewsCount: parsedReviews,
+                url: detailsData.web_url || fallbackSearchUrl,
+                photo: photoUrl || undefined,
+              },
+              { headers: responseHeaders }
+            );
+          }
         }
       } catch (apiError) {
-        console.error("[TripAdvisor API] Live API call failed, falling back to mock:", apiError);
+        console.error("[TripAdvisor API] Live API call failed:", apiError);
       }
     }
 
-    const mockResult = getDeterministicMock(query);
-    return NextResponse.json(mockResult, { headers: responseHeaders });
+    // No TripAdvisor API key or no live match: return honest unverified search link with zero synthetic ratings
+    return NextResponse.json(
+      {
+        verified: false,
+        url: fallbackSearchUrl,
+      },
+      { headers: responseHeaders }
+    );
   } catch (globalError: any) {
     console.error("[TripAdvisor API] Global enrichment handler failed:", globalError);
     return NextResponse.json({ error: globalError.message || "Enrichment failed." }, { status: 500 });
