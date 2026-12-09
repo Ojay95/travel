@@ -1,13 +1,17 @@
 import { MetadataRoute } from 'next';
 import { getDestinationsCatalog, getSiteUrl } from '@/src/lib/seo';
 import { getPublishedBlogPosts } from '@/src/lib/blogFirestoreServer';
+import { getPublishedSeasonalHubs } from '@/src/lib/seasonalFirestoreServer';
 
 export const dynamic = 'force-dynamic';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = getSiteUrl();
   const destinations = getDestinationsCatalog();
-  const blogPosts = await getPublishedBlogPosts();
+  const [blogPosts, seasonalHubs] = await Promise.all([
+    getPublishedBlogPosts(),
+    getPublishedSeasonalHubs(),
+  ]);
   const now = new Date();
 
   const destinationEntries: MetadataRoute.Sitemap = destinations.map((dest) => ({
@@ -28,12 +32,29 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     };
   });
 
+  const seasonalEntries: MetadataRoute.Sitemap = seasonalHubs.map((hub) => {
+    const parsed = new Date(hub.updatedAt || hub.createdAt || now);
+    const lastMod = Number.isNaN(parsed.getTime()) ? now : parsed;
+    return {
+      url: `${baseUrl}/seasons/${hub.slug}`,
+      lastModified: lastMod,
+      changeFrequency: 'weekly',
+      priority: 0.88,
+    };
+  });
+
   const staticPages: MetadataRoute.Sitemap = [
     {
       url: baseUrl,
       lastModified: now,
       changeFrequency: 'weekly',
       priority: 1.0,
+    },
+    {
+      url: `${baseUrl}/seasons`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.92,
     },
     {
       url: `${baseUrl}/blog`,
@@ -85,5 +106,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
-  return [...staticPages, ...blogEntries, ...destinationEntries];
+  return [...staticPages, ...seasonalEntries, ...blogEntries, ...destinationEntries];
 }

@@ -86,13 +86,40 @@ export default function VacationForm({ onSubmit, onBack, isLoading, loadingStage
     }
 
     const inspiration = localStorage.getItem('aventur_deep_inspiration');
+    const seasonContext = localStorage.getItem('aventur_season_context');
+    const daysHintRaw = localStorage.getItem('aventur_days_hint');
+
+    if (daysHintRaw) {
+      const parsedDays = parseInt(daysHintRaw, 10);
+      if (!Number.isNaN(parsedDays) && parsedDays >= 1 && parsedDays <= 14) {
+        setDuration(parsedDays);
+      }
+      localStorage.removeItem('aventur_days_hint');
+    }
+
     if (inspiration) {
-      setAdditionalDetails(`I want to plan an amazing trip inspired by ${inspiration}!`);
+      const detailsText = seasonContext
+        ? `Planning a ${seasonContext} seasonal trip to ${inspiration}. Please organize neighborhoods around peak seasonal events, transit timing, and local logistics.`
+        : `I want to plan an amazing trip inspired by ${inspiration}!`;
+      setAdditionalDetails(detailsText);
       if (inspiration.length <= 60 && !inspiration.toLowerCase().includes('itinerary')) {
         setPlanningMode('specific');
         setSpecificDestination(inspiration);
       }
-      if (inspiration.includes('Kyoto') || inspiration.includes('Petra') || inspiration.includes('Japan')) {
+      if (seasonContext) {
+        const scLower = seasonContext.toLowerCase();
+        if (scLower.includes('detty') || scLower.includes('carnival')) {
+          setSelectedInterests(['nightlife', 'culture', 'beach', 'food']);
+        } else if (scLower.includes('sakura') || scLower.includes('foliage') || scLower.includes('muertos')) {
+          setSelectedInterests(['culture', 'food', 'nature']);
+        } else if (scLower.includes('christmas')) {
+          setSelectedInterests(['culture', 'food', 'shopping']);
+        } else if (scLower.includes('songkran')) {
+          setSelectedInterests(['culture', 'food', 'adventure']);
+        } else if (scLower.includes('summer')) {
+          setSelectedInterests(['beach', 'food', 'culture']);
+        }
+      } else if (inspiration.includes('Kyoto') || inspiration.includes('Petra') || inspiration.includes('Japan')) {
         setSelectedInterests(['culture', 'food']);
       } else if (inspiration.includes('Serengeti')) {
         setSelectedInterests(['nature', 'adventure']);
@@ -104,6 +131,14 @@ export default function VacationForm({ onSubmit, onBack, isLoading, loadingStage
         setSelectedInterests(['nature', 'adventure']);
       }
       localStorage.removeItem('aventur_deep_inspiration');
+    } else if (seasonContext) {
+      setAdditionalDetails(
+        `Planning a seasonal trip focused around ${seasonContext}. Please include signature cultural highlights and optimal timing tips.`
+      );
+    }
+
+    if (seasonContext) {
+      localStorage.removeItem('aventur_season_context');
     }
   }, []);
 

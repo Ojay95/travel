@@ -73,7 +73,8 @@ export type TrackedEventName =
   | 'sign_up'
   | 'itinerary_generated'
   | 'itinerary_saved'
-  | 'outbound_booking_click';
+  | 'outbound_booking_click'
+  | 'seasonal_hub_plan_click';
 
 export function trackEvent(
   eventName: TrackedEventName,

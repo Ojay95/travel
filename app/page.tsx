@@ -33,7 +33,7 @@ function getSharedPlanForMetadata(shareId: string): {
 export async function generateMetadata({
   searchParams,
 }: {
-  searchParams: Promise<{ share?: string; destination?: string; q?: string }>;
+  searchParams: Promise<{ share?: string; destination?: string; season?: string; q?: string }>;
 }): Promise<Metadata> {
   const params = await searchParams;
 
@@ -66,7 +66,7 @@ export async function generateMetadata({
     };
   }
 
-  if (params.destination || params.q) {
+  if (params.destination || params.season || params.q) {
     return {
       alternates: {
         canonical: 'https://www.aventtur.com/',

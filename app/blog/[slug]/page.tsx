@@ -190,6 +190,9 @@ export default async function BlogArticlePage({
             <Link href="/" className="hover:text-slate-950 transition-colors whitespace-nowrap shrink-0">
               Trip Planner
             </Link>
+            <Link href="/seasons" className="hover:text-slate-950 transition-colors whitespace-nowrap shrink-0">
+              Seasonal Hubs
+            </Link>
             <Link href="/destinations" className="hover:text-slate-950 transition-colors whitespace-nowrap shrink-0">
               Destination Guides
             </Link>

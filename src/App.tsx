@@ -243,19 +243,30 @@ export default function App() {
         fetchUserPlans(parsedUser.email);
       }
 
-      // Detect and process public shared links, destination guide CTAs, or search queries
+      // Detect and process public shared links, seasonal hubs, destination guides, or search queries
       const params = new URLSearchParams(window.location.search);
       const shareId = params.get('share');
       const destinationParam = params.get('destination');
+      const seasonParam = params.get('season');
+      const daysParam = params.get('days');
       const queryParam = params.get('q');
 
       if (shareId) {
         loadSharedItinerary(shareId);
-      } else if (destinationParam || queryParam) {
+      } else if (destinationParam || seasonParam || queryParam) {
         if (destinationParam) {
           localStorage.setItem('aventur_deep_inspiration', destinationParam);
         } else if (queryParam) {
           localStorage.setItem('aventur_hero_prompt', queryParam);
+        }
+        if (seasonParam) {
+          localStorage.setItem('aventur_season_context', seasonParam);
+        }
+        if (daysParam) {
+          const parsedDays = parseInt(daysParam, 10);
+          if (!Number.isNaN(parsedDays) && parsedDays >= 1 && parsedDays <= 14) {
+            localStorage.setItem('aventur_days_hint', String(parsedDays));
+          }
         }
         if (!persistedUser) {
           const guestProfile = { name: 'Guest Traveler', email: 'guest' };

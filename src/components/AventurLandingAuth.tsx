@@ -17,6 +17,13 @@ import SiteFooter from "./SiteFooter";
 import { LANDING_FAQS } from "../lib/seo";
 import { trackEvent } from "../lib/analytics";
 import {
+  SEASON_REGIONS,
+  STARTER_SEASONAL_HUBS,
+  getSeasonProximityLabel,
+  sortSeasonalHubsByUpcoming,
+} from "../lib/seasonalSeed";
+import { SeasonalHub, SeasonRegion } from "../types";
+import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signInWithPopup,
@@ -44,8 +51,22 @@ export default function AventurLandingAuth({ onAuthSuccess, onContinueAsGuest }:
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [verificationSent, setVerificationSent] = useState(false);
 
-  // Custom hero prompt state
+  // Custom hero prompt & seasonal filter state
   const [heroPrompt, setHeroPrompt] = useState("");
+  const [selectedSeasonRegion, setSelectedSeasonRegion] = useState<"All" | SeasonRegion>("All");
+
+  const sortedSeasonalHubs = React.useMemo(
+    () => sortSeasonalHubsByUpcoming(STARTER_SEASONAL_HUBS),
+    []
+  );
+
+  const visibleSeasonalHubs = React.useMemo(() => {
+    const base =
+      selectedSeasonRegion === "All"
+        ? sortedSeasonalHubs
+        : sortedSeasonalHubs.filter((hub) => hub.region === selectedSeasonRegion);
+    return base.slice(0, 6);
+  }, [selectedSeasonRegion, sortedSeasonalHubs]);
 
   React.useEffect(() => {
     if (!isAuthModalOpen) {
@@ -232,6 +253,19 @@ export default function AventurLandingAuth({ onAuthSuccess, onContinueAsGuest }:
     }
   };
 
+  const launchSeasonalPlanner = (hub: SeasonalHub) => {
+    trackEvent("seasonal_hub_plan_click", { season: hub.slug });
+    localStorage.setItem("aventur_deep_inspiration", hub.featuredDestination);
+    localStorage.setItem("aventur_season_context", hub.seasonTag);
+    localStorage.setItem("aventur_days_hint", String(hub.plannerSuggestedDays));
+    if (onContinueAsGuest) {
+      onContinueAsGuest();
+    } else {
+      setAuthMode("signup");
+      setIsAuthModalOpen(true);
+    }
+  };
+
   return (
       <div className="w-full font-sans text-slate-800 bg-slate-50 selection:bg-blue-500 selection:text-white pb-12">
 
@@ -244,9 +278,9 @@ export default function AventurLandingAuth({ onAuthSuccess, onContinueAsGuest }:
                 <AventurLogo size="sm" showTagline={true} />
               </Link>
               {/* Desktop Nav */}
-              <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
+              <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
                 <a href="#how-it-works" className="hover:text-blue-600 transition-colors whitespace-nowrap">How It Works</a>
-                <a href="#features" className="hover:text-blue-600 transition-colors whitespace-nowrap">Features</a>
+                <Link href="/seasons" className="hover:text-blue-600 transition-colors whitespace-nowrap">Seasons</Link>
                 <Link href="/destinations" className="hover:text-blue-600 transition-colors whitespace-nowrap">Travel Guides</Link>
                 <Link href="/blog" className="hover:text-blue-600 transition-colors whitespace-nowrap">Blog</Link>
                 <a href="#faq" className="hover:text-blue-600 transition-colors whitespace-nowrap">FAQ</a>
@@ -284,7 +318,7 @@ export default function AventurLandingAuth({ onAuthSuccess, onContinueAsGuest }:
                       className="md:hidden border-t border-slate-100 bg-white/95 backdrop-blur-md px-6 pt-3 pb-6 space-y-3 font-medium text-slate-600 rounded-b-2xl"
                   >
                     <a href="#how-it-works" onClick={() => setIsMobileMenuOpen(false)} className="block py-2 hover:text-blue-600">How It Works</a>
-                    <a href="#features" onClick={() => setIsMobileMenuOpen(false)} className="block py-2 hover:text-blue-600">Features</a>
+                    <Link href="/seasons" onClick={() => setIsMobileMenuOpen(false)} className="block py-2 hover:text-blue-600">Seasons</Link>
                     <Link href="/destinations" onClick={() => setIsMobileMenuOpen(false)} className="block py-2 hover:text-blue-600">Travel Guides</Link>
                     <Link href="/blog" onClick={() => setIsMobileMenuOpen(false)} className="block py-2 hover:text-blue-600">Blog</Link>
                     <a href="#faq" onClick={() => setIsMobileMenuOpen(false)} className="block py-2 hover:text-blue-600">FAQ</a>
@@ -622,6 +656,122 @@ export default function AventurLandingAuth({ onAuthSuccess, onContinueAsGuest }:
               </div>
 
             </div>
+          </div>
+        </section>
+
+        {/* GLOBAL SEASONAL TRAVEL HUBS SHOWCASE */}
+        <section className="py-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 text-left" id="seasonal-hubs">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div className="space-y-2 max-w-2xl">
+              <span className="text-xs font-bold uppercase tracking-widest text-blue-600 font-mono">
+                Annual Cultural Waves
+              </span>
+              <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">
+                Trending Global Travel Seasons
+              </h2>
+              <p className="text-sm text-slate-600">
+                From Detty December across Lagos and Accra to Japan Sakura and Songkran—check peak windows, neighborhoods, and launch an itinerary built for the season.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div
+                role="tablist"
+                aria-label="Filter seasonal showcase by region"
+                className="inline-flex flex-wrap items-center gap-1 p-1 bg-white border border-slate-200 rounded-xl"
+              >
+                {(["All", ...SEASON_REGIONS] as const).map((region) => {
+                  const active = selectedSeasonRegion === region;
+                  return (
+                    <button
+                      key={region}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setSelectedSeasonRegion(region)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                        active
+                          ? "bg-slate-900 text-white"
+                          : "text-slate-600 hover:text-slate-950 hover:bg-slate-100"
+                      }`}
+                    >
+                      {region}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <Link
+                href="/seasons"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-700 whitespace-nowrap shrink-0"
+              >
+                <span>All Seasonal Hubs</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {visibleSeasonalHubs.map((hub) => (
+              <article
+                key={hub.slug}
+                className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-xs hover:shadow-xl hover:border-slate-300 transition-all duration-300 flex flex-col justify-between group"
+              >
+                <div>
+                  <Link href={`/seasons/${hub.slug}`} className="relative h-44 overflow-hidden rounded-t-3xl block bg-slate-100">
+                    <img
+                      src={hub.coverImageUrl}
+                      alt={hub.coverImageAlt || hub.title}
+                      width={600}
+                      height={360}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                  </Link>
+
+                  <div className="p-5 space-y-2.5">
+                    <div className="text-xs text-slate-500 flex flex-wrap items-center gap-1.5">
+                      <span className="font-bold text-blue-600">{hub.seasonTag}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{hub.countries}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-emerald-700 font-semibold">
+                        {getSeasonProximityLabel(hub.peakMonths)}
+                      </span>
+                    </div>
+
+                    <h3 className="text-lg font-bold text-slate-900 leading-snug">
+                      <Link href={`/seasons/${hub.slug}`} className="hover:text-blue-600 transition-colors">
+                        {hub.featuredDestination} ({hub.peakWindowLabel})
+                      </Link>
+                    </h3>
+
+                    <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                      {hub.tagline}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="px-5 pb-5 pt-2 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => launchSeasonalPlanner(hub)}
+                    className="flex-1 py-2.5 bg-slate-900 hover:bg-blue-600 text-white font-semibold text-xs rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <span>Plan This Season</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                  <Link
+                    href={`/seasons/${hub.slug}`}
+                    className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-colors inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
+                  >
+                    <Calendar className="w-3.5 h-3.5 text-blue-600" />
+                    <span>Hub</span>
+                  </Link>
+                </div>
+              </article>
+            ))}
           </div>
         </section>
 

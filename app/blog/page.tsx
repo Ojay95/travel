@@ -99,11 +99,11 @@ export default async function BlogIndexPage() {
             <Link href="/" className="hover:text-slate-950 transition-colors whitespace-nowrap shrink-0">
               Trip Planner
             </Link>
+            <Link href="/seasons" className="hover:text-slate-950 transition-colors whitespace-nowrap shrink-0">
+              Seasonal Hubs
+            </Link>
             <Link href="/destinations" className="hover:text-slate-950 transition-colors whitespace-nowrap shrink-0">
               Destination Guides
-            </Link>
-            <Link href="/itineraries/7-days-in-japan" className="hover:text-slate-950 transition-colors whitespace-nowrap shrink-0">
-              Sample Trip
             </Link>
             <Link href="/blog" className="text-slate-950 font-semibold whitespace-nowrap shrink-0">
               Blog

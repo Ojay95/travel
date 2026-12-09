@@ -8,47 +8,47 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: '*',
-        allow: ['/', '/destinations', '/destinations/', '/itineraries/', '/llms.txt', '/llms-full.txt'],
+        allow: ['/', '/seasons', '/seasons/', '/blog', '/blog/', '/destinations', '/destinations/', '/itineraries/', '/llms.txt', '/llms-full.txt'],
         disallow: ['/admin', '/admin/', '/api/'],
       },
       {
         userAgent: 'Googlebot',
-        allow: ['/', '/destinations', '/destinations/', '/itineraries/'],
+        allow: ['/', '/seasons', '/seasons/', '/blog', '/blog/', '/destinations', '/destinations/', '/itineraries/'],
         disallow: ['/admin', '/api/'],
       },
       {
         userAgent: 'Google-Extended',
-        allow: ['/', '/destinations', '/destinations/', '/itineraries/', '/llms.txt', '/llms-full.txt'],
+        allow: ['/', '/seasons', '/seasons/', '/blog', '/blog/', '/destinations', '/destinations/', '/itineraries/', '/llms.txt', '/llms-full.txt'],
         disallow: ['/admin', '/api/'],
       },
       {
         userAgent: 'OAI-SearchBot',
-        allow: ['/', '/destinations', '/destinations/', '/itineraries/', '/llms.txt', '/llms-full.txt'],
+        allow: ['/', '/seasons', '/seasons/', '/blog', '/blog/', '/destinations', '/destinations/', '/itineraries/', '/llms.txt', '/llms-full.txt'],
         disallow: ['/admin', '/api/'],
       },
       {
         userAgent: 'ChatGPT-User',
-        allow: ['/', '/destinations', '/destinations/', '/itineraries/', '/llms.txt', '/llms-full.txt'],
+        allow: ['/', '/seasons', '/seasons/', '/blog', '/blog/', '/destinations', '/destinations/', '/itineraries/', '/llms.txt', '/llms-full.txt'],
         disallow: ['/admin', '/api/'],
       },
       {
         userAgent: 'GPTBot',
-        allow: ['/', '/destinations', '/destinations/', '/itineraries/', '/llms.txt', '/llms-full.txt'],
+        allow: ['/', '/seasons', '/seasons/', '/blog', '/blog/', '/destinations', '/destinations/', '/itineraries/', '/llms.txt', '/llms-full.txt'],
         disallow: ['/admin', '/api/'],
       },
       {
         userAgent: 'PerplexityBot',
-        allow: ['/', '/destinations', '/destinations/', '/itineraries/', '/llms.txt', '/llms-full.txt'],
+        allow: ['/', '/seasons', '/seasons/', '/blog', '/blog/', '/destinations', '/destinations/', '/itineraries/', '/llms.txt', '/llms-full.txt'],
         disallow: ['/admin', '/api/'],
       },
       {
         userAgent: 'ClaudeBot',
-        allow: ['/', '/destinations', '/destinations/', '/itineraries/', '/llms.txt', '/llms-full.txt'],
+        allow: ['/', '/seasons', '/seasons/', '/blog', '/blog/', '/destinations', '/destinations/', '/itineraries/', '/llms.txt', '/llms-full.txt'],
         disallow: ['/admin', '/api/'],
       },
       {
         userAgent: 'Applebot-Extended',
-        allow: ['/', '/destinations', '/destinations/', '/itineraries/', '/llms.txt', '/llms-full.txt'],
+        allow: ['/', '/seasons', '/seasons/', '/blog', '/blog/', '/destinations', '/destinations/', '/itineraries/', '/llms.txt', '/llms-full.txt'],
         disallow: ['/admin', '/api/'],
       },
     ],

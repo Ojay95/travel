@@ -134,3 +134,65 @@ export interface BlogPostInput {
   publishedAt?: string;
 }
 
+export type SeasonRegion = 'Africa' | 'Asia' | 'Europe' | 'Americas';
+
+export interface SeasonalBookingPhase {
+  phase: string;
+  timing: string;
+  advice: string;
+}
+
+export interface SeasonalNeighborhood {
+  name: string;
+  city: string;
+  vibe: string;
+  bestFor: string;
+  nightlyTierEstimate: string;
+}
+
+export interface SeasonalLogisticsTip {
+  topic: string;
+  detail: string;
+}
+
+export interface SeasonalBudgetTier {
+  tier: string;
+  nightlyStay: string;
+  dailyFoodTransit: string;
+  eventExtras: string;
+}
+
+export interface SeasonalFaq {
+  question: string;
+  answer: string;
+}
+
+export interface SeasonalHub {
+  id: string;
+  slug: string;
+  title: string;
+  seasonTag: string;
+  region: SeasonRegion;
+  countries: string;
+  featuredDestination: string;
+  peakMonths: number[];
+  peakWindowLabel: string;
+  bestBookingWindow: string;
+  tagline: string;
+  overview: string;
+  coverImageUrl: string;
+  coverImageAlt: string;
+  plannerSeedNotes: string;
+  plannerSuggestedDays: number;
+  bookingTimeline: SeasonalBookingPhase[];
+  neighborhoods: SeasonalNeighborhood[];
+  logisticsPlaybook: SeasonalLogisticsTip[];
+  budgetTiers: SeasonalBudgetTier[];
+  highlights: string[];
+  faqs: SeasonalFaq[];
+  status: BlogStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+

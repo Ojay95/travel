@@ -14,6 +14,7 @@ import {
 } from '@/src/lib/firestoreService';
 import AventurLogo from '@/src/components/AventurLogo';
 import AdminBlogCMS from '@/src/components/AdminBlogCMS';
+import AdminSeasonalCMS from '@/src/components/AdminSeasonalCMS';
 import {
   Trash2,
   RotateCw,
@@ -39,6 +40,7 @@ import {
   X,
   BookOpen,
   BarChart3,
+  Calendar,
 } from 'lucide-react';
 
 function getFlagEmoji(countryCode: string): string {
@@ -104,7 +106,7 @@ export default function AdminDashboard() {
 
   // Controls & filters (auto-refresh defaults OFF to protect Firestore read quotas)
   const [isAutoRefresh, setIsAutoRefresh] = useState(false);
-  const [workspaceMode, setWorkspaceMode] = useState<'analytics' | 'blog'>('analytics');
+  const [workspaceMode, setWorkspaceMode] = useState<'analytics' | 'blog' | 'seasons'>('analytics');
   const [timeframe, setTimeframe] = useState<TimeframeFilter>('7d');
   const [activeTab, setActiveTab] = useState<'clicks' | 'planner' | 'traffic'>('clicks');
   const [searchQuery, setSearchQuery] = useState('');
@@ -870,9 +872,9 @@ Generated: ${new Date().toLocaleString()}`;
           </div>
         )}
 
-        {/* Workspace Switch: Analytics & Telemetry vs. Blog CMS */}
+        {/* Workspace Switch: Analytics & Telemetry vs. Blog CMS vs. Seasonal Hubs */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
-          <div className="inline-flex items-center gap-1 p-1 bg-white border border-slate-200 rounded-xl self-start">
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-white border border-slate-200 rounded-xl self-start">
             <button
               id="btn-admin-workspace-analytics"
               type="button"
@@ -900,20 +902,55 @@ Generated: ${new Date().toLocaleString()}`;
               <BookOpen className="w-3.5 h-3.5" />
               <span>Blog CMS</span>
             </button>
+
+            <button
+              id="btn-admin-workspace-seasons"
+              type="button"
+              onClick={() => setWorkspaceMode('seasons')}
+              className={`px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                workspaceMode === 'seasons'
+                  ? 'bg-slate-950 text-white'
+                  : 'text-slate-600 hover:text-slate-950 hover:bg-slate-50'
+              }`}
+            >
+              <Calendar className="w-3.5 h-3.5" />
+              <span>Seasonal Hubs</span>
+            </button>
           </div>
 
-          <Link
-            href="/blog"
-            target="_blank"
-            className="text-xs font-medium text-blue-600 hover:underline inline-flex items-center gap-1 self-start sm:self-auto whitespace-nowrap"
-          >
-            <span>Open Public Blog</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </Link>
+          <div className="flex items-center gap-4 self-start sm:self-auto">
+            <Link
+              href="/seasons"
+              target="_blank"
+              className="text-xs font-medium text-blue-600 hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+            >
+              <span>Open Seasonal Hubs</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </Link>
+            <Link
+              href="/blog"
+              target="_blank"
+              className="text-xs font-medium text-blue-600 hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+            >
+              <span>Open Public Blog</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </Link>
+          </div>
         </div>
 
         {workspaceMode === 'blog' ? (
           <AdminBlogCMS
+            onNotifySuccess={(msg) => {
+              setDashboardError('');
+              setSuccessMsg(msg);
+            }}
+            onNotifyError={(msg) => {
+              setSuccessMsg('');
+              setDashboardError(msg);
+            }}
+          />
+        ) : workspaceMode === 'seasons' ? (
+          <AdminSeasonalCMS
             onNotifySuccess={(msg) => {
               setDashboardError('');
               setSuccessMsg(msg);

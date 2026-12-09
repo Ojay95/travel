@@ -173,6 +173,62 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    // Validation Blueprint: Seasonal Cultural Travel Hub
+    function isValidSeasonalHub(data) {
+      return data.keys().hasAll([
+          'id', 'slug', 'title', 'seasonTag', 'region', 'countries', 'featuredDestination',
+          'peakMonths', 'peakWindowLabel', 'bestBookingWindow', 'tagline', 'overview',
+          'coverImageUrl', 'coverImageAlt', 'plannerSeedNotes', 'plannerSuggestedDays',
+          'bookingTimeline', 'neighborhoods', 'logisticsPlaybook', 'budgetTiers',
+          'highlights', 'faqs', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'slug', 'title', 'seasonTag', 'region', 'countries', 'featuredDestination',
+          'peakMonths', 'peakWindowLabel', 'bestBookingWindow', 'tagline', 'overview',
+          'coverImageUrl', 'coverImageAlt', 'plannerSeedNotes', 'plannerSuggestedDays',
+          'bookingTimeline', 'neighborhoods', 'logisticsPlaybook', 'budgetTiers',
+          'highlights', 'faqs', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidSlug(data.id)
+        && isValidSlug(data.slug)
+        && data.id == data.slug
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.seasonTag is string && data.seasonTag.size() >= 1 && data.seasonTag.size() <= 80
+        && data.region in ['Africa', 'Asia', 'Europe', 'Americas']
+        && data.countries is string && data.countries.size() >= 1 && data.countries.size() <= 120
+        && data.featuredDestination is string && data.featuredDestination.size() >= 1 && data.featuredDestination.size() <= 128
+        && data.peakMonths is list && data.peakMonths.size() >= 1 && data.peakMonths.size() <= 12
+        && data.peakMonths[0] is int
+        && data.peakWindowLabel is string && data.peakWindowLabel.size() >= 1 && data.peakWindowLabel.size() <= 100
+        && data.bestBookingWindow is string && data.bestBookingWindow.size() >= 1 && data.bestBookingWindow.size() <= 160
+        && data.tagline is string && data.tagline.size() >= 1 && data.tagline.size() <= 280
+        && data.overview is string && data.overview.size() >= 1 && data.overview.size() <= 4000
+        && data.coverImageUrl is string && data.coverImageUrl.size() <= 1024
+        && (
+          data.coverImageUrl.size() == 0 ||
+          data.coverImageUrl.matches('^https://.*') ||
+          data.coverImageUrl.matches('^/images/.*')
+        )
+        && data.coverImageAlt is string && data.coverImageAlt.size() <= 200
+        && data.plannerSeedNotes is string && data.plannerSeedNotes.size() <= 500
+        && data.plannerSuggestedDays is int && data.plannerSuggestedDays >= 1 && data.plannerSuggestedDays <= 14
+        && data.bookingTimeline is list && data.bookingTimeline.size() <= 6
+        && (data.bookingTimeline.size() == 0 || data.bookingTimeline[0] is map)
+        && data.neighborhoods is list && data.neighborhoods.size() <= 10
+        && (data.neighborhoods.size() == 0 || data.neighborhoods[0] is map)
+        && data.logisticsPlaybook is list && data.logisticsPlaybook.size() <= 10
+        && (data.logisticsPlaybook.size() == 0 || data.logisticsPlaybook[0] is map)
+        && data.budgetTiers is list && data.budgetTiers.size() <= 5
+        && (data.budgetTiers.size() == 0 || data.budgetTiers[0] is map)
+        && data.highlights is list && data.highlights.size() <= 12
+        && (data.highlights.size() == 0 || data.highlights[0] is string)
+        && data.faqs is list && data.faqs.size() <= 10
+        && (data.faqs.size() == 0 || data.faqs[0] is map)
+        && data.status in ['draft', 'published']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // Administrator Registry (Read-only for self or admins; managed out-of-band)
     match /admins/{adminId} {
       allow get: if isOwner(adminId) || isAdmin();
@@ -261,6 +317,37 @@ service cloud.firestore {
         ]);
 
       allow delete: if isAdmin() && isValidSlug(postId);
+    }
+
+    // Seasonal Cultural Travel Hubs (Published readable by public/SSR; Drafts & writes Admin-only)
+    match /seasonal_hubs/{hubId} {
+      allow get: if (isValidSlug(hubId) && (resource == null || existing().status == 'published')) || isAdmin();
+      allow list: if (resource.data.status == 'published') || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidSlug(hubId)
+        && isValidSeasonalHub(incoming())
+        && incoming().id == hubId
+        && incoming().slug == hubId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidSlug(hubId)
+        && isValidSeasonalHub(incoming())
+        && incoming().id == existing().id
+        && incoming().slug == existing().slug
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'seasonTag', 'region', 'countries', 'featuredDestination',
+          'peakMonths', 'peakWindowLabel', 'bestBookingWindow', 'tagline', 'overview',
+          'coverImageUrl', 'coverImageAlt', 'plannerSeedNotes', 'plannerSuggestedDays',
+          'bookingTimeline', 'neighborhoods', 'logisticsPlaybook', 'budgetTiers',
+          'highlights', 'faqs', 'status', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidSlug(hubId);
     }
   }
 }

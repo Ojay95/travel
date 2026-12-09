@@ -122,6 +122,45 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "SeasonalHub": {
+      "title": "Seasonal Cultural Travel Hub",
+      "description": "Evergreen seasonal destination and cultural travel campaign hub (e.g., Detty December, Cherry Blossom, Songkran) managed by admins and publicly readable when published.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-z0-9\\-]+$" },
+        "slug": { "type": "string", "maxLength": 128, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "seasonTag": { "type": "string", "maxLength": 80 },
+        "region": { "type": "string", "enum": ["Africa", "Asia", "Europe", "Americas"], "maxLength": 24 },
+        "countries": { "type": "string", "maxLength": 120 },
+        "featuredDestination": { "type": "string", "maxLength": 128 },
+        "peakMonths": { "type": "array" },
+        "peakWindowLabel": { "type": "string", "maxLength": 100 },
+        "bestBookingWindow": { "type": "string", "maxLength": 160 },
+        "tagline": { "type": "string", "maxLength": 280 },
+        "overview": { "type": "string", "maxLength": 4000 },
+        "coverImageUrl": { "type": "string", "maxLength": 1024 },
+        "coverImageAlt": { "type": "string", "maxLength": 200 },
+        "plannerSeedNotes": { "type": "string", "maxLength": 500 },
+        "plannerSuggestedDays": { "type": "number" },
+        "bookingTimeline": { "type": "array" },
+        "neighborhoods": { "type": "array" },
+        "logisticsPlaybook": { "type": "array" },
+        "budgetTiers": { "type": "array" },
+        "highlights": { "type": "array" },
+        "faqs": { "type": "array" },
+        "status": { "type": "string", "enum": ["draft", "published"], "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "slug", "title", "seasonTag", "region", "countries", "featuredDestination",
+        "peakMonths", "peakWindowLabel", "bestBookingWindow", "tagline", "overview",
+        "coverImageUrl", "coverImageAlt", "plannerSeedNotes", "plannerSuggestedDays",
+        "bookingTimeline", "neighborhoods", "logisticsPlaybook", "budgetTiers",
+        "highlights", "faqs", "status", "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -148,6 +187,10 @@
     "/blog_posts/{postId}": {
       "schema": "BlogPost",
       "description": "SEO travel blog articles with public read access when published and admin-only CMS writes"
+    },
+    "/seasonal_hubs/{hubId}": {
+      "schema": "SeasonalHub",
+      "description": "Global seasonal travel hubs with public read access when published and admin-only CMS writes"
     }
   }
 }
