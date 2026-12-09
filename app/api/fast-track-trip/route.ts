@@ -4,6 +4,7 @@ import { generateContentWithFallback, parseGeminiError } from "@/src/lib/gemini"
 import { fetchLivePricing, isValidIata } from "@/src/lib/travelpayouts";
 import { generateItineraryLimiter } from "@/src/lib/ratelimit";
 import { recordPlannerTelemetry } from "@/src/lib/plannerTelemetry";
+import { buildVisaPromptContext } from "@/src/lib/visaData";
 
 export async function POST(req: NextRequest) {
   const startedAt = Date.now();
@@ -58,7 +59,18 @@ export async function POST(req: NextRequest) {
       targetBudget,
       additionalDetails = "",
       specificDestination,
+      passportCountry,
+      residenceCountry,
+      heldVisas,
+      visaPreference,
     } = inputs;
+
+    const visaContext = buildVisaPromptContext({
+      passportCountry,
+      residenceCountry,
+      heldVisas: Array.isArray(heldVisas) ? heldVisas : [],
+      visaPreference,
+    });
 
     if (!specificDestination || !String(specificDestination).trim()) {
       return NextResponse.json({ error: "Specific destination is required for fast-track planning." }, { status: 400 });
@@ -99,9 +111,10 @@ Traveler Profile:
 - Budget Tier: ${budgetCategory}. ${targetBudgetDesc}
 - Interests: ${(interests || []).join(", ") || "Top highlights & food"}
 - Notes: "${additionalDetails || "Balanced local immersion"}"
+${visaContext ? `- Passport & Entry Profile: ${visaContext}` : ""}
 
 Requirements:
-1. Destination overview + accurate 3-letter uppercase IATA codes ("originIata" near ${origin || "origin"}, "destinationIata" for ${cityQuery}) + realistic roundtrip USD flight cost per person + 3 distinct real hotels ("budget", "mid", "luxury").
+1. Destination overview + accurate 3-letter uppercase IATA codes ("originIata" near ${origin || "origin"}, "destinationIata" for ${cityQuery}) + realistic roundtrip USD flight cost per person + 3 distinct real hotels ("budget", "mid", "luxury").${visaContext ? ' Include a concise 1-sentence "entryNote" covering the visa or zone-entry nuance for their passport/residence.' : ""}
 2. Complete ${duration}-day itinerary:
    - Day 1 paced gently for arrival/check-in.${duration > 1 ? ` Day ${duration} paced cleanly near central transit for departure.` : ""}
    - Cluster each day's 3 activities (Morning, Afternoon, Evening) within 1-2 adjacent neighborhoods ("neighborhood").
@@ -129,6 +142,7 @@ Requirements:
               whyItFits: { type: Type.STRING },
               bestSeason: { type: Type.STRING },
               localVibe: { type: Type.STRING },
+              entryNote: { type: Type.STRING },
               estimatedFlightCost: {
                 type: Type.OBJECT,
                 properties: {

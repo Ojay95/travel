@@ -185,15 +185,21 @@ async function fetchPublishedHubsFromFirestore(): Promise<SeasonalHub[]> {
 }
 
 /**
- * Returns published Firestore seasonal hubs, falling back to starter hubs while no
- * published Firestore records exist yet.
+ * Returns published Firestore seasonal hubs merged with any unseeded starter hubs,
+ * preserving Firestore overrides when slugs match.
  */
 export async function getPublishedSeasonalHubs(): Promise<SeasonalHub[]> {
   const firestoreHubs = await fetchPublishedHubsFromFirestore();
-  if (firestoreHubs.length > 0) {
-    return firestoreHubs;
+  if (firestoreHubs.length === 0) {
+    return sortSeasonalHubsByUpcoming(STARTER_SEASONAL_HUBS);
   }
-  return sortSeasonalHubsByUpcoming(STARTER_SEASONAL_HUBS);
+
+  const publishedSlugs = new Set(firestoreHubs.map((hub) => hub.slug));
+  const merged = [
+    ...firestoreHubs,
+    ...STARTER_SEASONAL_HUBS.filter((starter) => !publishedSlugs.has(starter.slug)),
+  ];
+  return sortSeasonalHubsByUpcoming(merged);
 }
 
 /**
@@ -226,10 +232,5 @@ export async function getPublishedSeasonalHubBySlug(slug: string): Promise<Seaso
     console.error('[Seasons Server] Failed reading single seasonal hub:', err);
   }
 
-  const firestoreHubs = await fetchPublishedHubsFromFirestore();
-  if (firestoreHubs.length === 0) {
-    return STARTER_SEASONAL_HUBS.find((h) => h.slug === normalized) || null;
-  }
-
-  return null;
+  return STARTER_SEASONAL_HUBS.find((h) => h.slug === normalized) || null;
 }

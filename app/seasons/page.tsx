@@ -92,6 +92,9 @@ export default async function SeasonsDirectoryPage() {
             <Link href="/seasons" className="text-slate-950 font-semibold whitespace-nowrap shrink-0">
               Seasonal Hubs
             </Link>
+            <Link href="/visa" className="hover:text-slate-950 transition-colors whitespace-nowrap shrink-0">
+              Visa Explorer
+            </Link>
             <Link href="/destinations" className="hover:text-slate-950 transition-colors whitespace-nowrap shrink-0">
               Destination Guides
             </Link>

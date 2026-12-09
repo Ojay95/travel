@@ -59,3 +59,6 @@ export const enrichLocationLimiter = createInMemoryLimiter(30, 60_000);
 // 5. Limiter for blog draft AI helper (8 requests per 60 seconds per IP)
 export const blogDraftLimiter = createInMemoryLimiter(8, 60_000);
 
+// 6. Limiter for live visa-check queries (12 requests per 60 seconds per IP)
+export const visaCheckLimiter = createInMemoryLimiter(12, 60_000);
+

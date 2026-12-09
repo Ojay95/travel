@@ -250,10 +250,32 @@ export default function App() {
       const seasonParam = params.get('season');
       const daysParam = params.get('days');
       const queryParam = params.get('q');
+      const passportParam = params.get('passport');
+      const residenceParam = params.get('residence');
+      const heldVisasParam = params.get('heldVisas');
+      const originParam = params.get('origin');
+
+      if (passportParam || residenceParam || heldVisasParam) {
+        const parsedHeld = heldVisasParam
+          ? heldVisasParam.split(',').map((s) => s.trim()).filter(Boolean)
+          : [];
+        localStorage.setItem(
+          'aventur_passport_prefs',
+          JSON.stringify({
+            passportCountry: passportParam || '',
+            residenceCountry: residenceParam || 'Same as passport',
+            heldVisas: parsedHeld,
+            visaPreference: 'any',
+          })
+        );
+      }
+      if (originParam) {
+        localStorage.setItem('aventur_origin_hint', originParam);
+      }
 
       if (shareId) {
         loadSharedItinerary(shareId);
-      } else if (destinationParam || seasonParam || queryParam) {
+      } else if (destinationParam || seasonParam || queryParam || passportParam) {
         if (destinationParam) {
           localStorage.setItem('aventur_deep_inspiration', destinationParam);
         } else if (queryParam) {

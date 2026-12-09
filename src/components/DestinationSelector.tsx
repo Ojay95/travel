@@ -160,6 +160,15 @@ export default function DestinationSelector({
                         {dest.whyItFits}
                       </p>
                     </div>
+
+                    {dest.entryNote && dest.entryNote.trim() && (
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1">
+                        <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block font-display">
+                          Passport &amp; Entry Note
+                        </span>
+                        <p className="text-sm text-slate-800 leading-relaxed">{dest.entryNote}</p>
+                      </div>
+                    )}
                   </div>
                 </div>
 

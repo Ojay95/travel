@@ -722,10 +722,11 @@ export default function AventurLandingAuth({ onAuthSuccess, onContinueAsGuest }:
                     <img
                       src={hub.coverImageUrl}
                       alt={hub.coverImageAlt || hub.title}
-                      width={600}
-                      height={360}
+                      width={800}
+                      height={450}
                       loading="lazy"
                       decoding="async"
+                      referrerPolicy="no-referrer"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                   </Link>
@@ -852,6 +853,47 @@ export default function AventurLandingAuth({ onAuthSuccess, onContinueAsGuest }:
                   </div>
                 </article>
             ))}
+          </div>
+        </section>
+
+        {/* PASSPORT & VISA INTELLIGENCE SECTION */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 my-12" id="visa-explorer">
+          <div className="bg-white border border-slate-200 rounded-3xl p-8 sm:p-10 text-left flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+            <div className="space-y-3 max-w-2xl">
+              <span className="text-xs font-bold uppercase tracking-widest text-blue-600 font-mono">
+                Entry &amp; Border Intelligence
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                Know Where Your Passport Takes You Before Booking
+              </h2>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Check visa-free countries, see how UK eVisa, US, or Schengen residency unlocks extra destinations, and catch city-level exceptions—like Sharm El Sheikh&apos;s Sinai resort stamp versus Cairo&apos;s embassy visa—before locking non-refundable flights.
+              </p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 pt-1">
+                <span>Passport + Residency Matrix</span>
+                <span aria-hidden="true">&middot;</span>
+                <span>City &amp; Resort Zone Exceptions</span>
+                <span aria-hidden="true">&middot;</span>
+                <span>Step-by-Step Playbooks</span>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0">
+              <Link
+                href="/visa"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-slate-950 hover:bg-blue-600 text-white font-semibold text-xs rounded-xl transition-colors whitespace-nowrap"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                <span>Explore Passport &amp; Visa Hub</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+              <Link
+                href="/visa?destination=Sharm%20El%20Sheikh%2C%20Egypt&passport=Nigeria&residence=United%20Kingdom"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-colors whitespace-nowrap"
+              >
+                <span>Compare Sharm El Sheikh vs. Cairo</span>
+              </Link>
+            </div>
           </div>
         </section>
 

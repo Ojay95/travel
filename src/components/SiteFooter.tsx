@@ -30,6 +30,7 @@ export default function SiteFooter() {
               <li><Link href="/#faq" className="hover:text-white transition-colors">FAQ</Link></li>
               <li><Link href="/seasons" className="hover:text-white transition-colors">Seasonal Travel Hubs</Link></li>
               <li><Link href="/seasons/detty-december-lagos-accra" className="hover:text-white transition-colors">Detty December Guide</Link></li>
+              <li><Link href="/visa" className="hover:text-white transition-colors">Passport &amp; Visa Explorer</Link></li>
               <li><Link href="/blog" className="hover:text-white transition-colors">Travel Blog</Link></li>
               <li><Link href="/destinations" className="hover:text-white transition-colors">Destination Guides</Link></li>
             </ul>

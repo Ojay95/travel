@@ -5,6 +5,7 @@ import { findDestinationsLimiter } from "@/src/lib/ratelimit";
 import { recordPlannerTelemetry } from "@/src/lib/plannerTelemetry";
 
 import { fetchLivePricing, isValidIata } from "@/src/lib/travelpayouts";
+import { buildVisaPromptContext } from "@/src/lib/visaData";
 
 export async function POST(req: NextRequest) {
   const startedAt = Date.now();
@@ -59,7 +60,18 @@ export async function POST(req: NextRequest) {
       targetBudget,
       additionalDetails,
       specificDestination,
+      passportCountry,
+      residenceCountry,
+      heldVisas,
+      visaPreference,
     } = await req.json();
+
+    const visaContext = buildVisaPromptContext({
+      passportCountry,
+      residenceCountry,
+      heldVisas: Array.isArray(heldVisas) ? heldVisas : [],
+      visaPreference,
+    });
 
     const hasSpecificDest = typeof specificDestination === "string" && specificDestination.trim().length > 0;
     const partySummary =
@@ -102,13 +114,15 @@ export async function POST(req: NextRequest) {
       - Vibe & Interests: ${interests && interests.length > 0 ? interests.join(", ") : "general explore"}
       - Budget Level: ${budgetContext}
       - Specific Desires or Description: "${additionalDetails || "No further details"}"
+      ${visaContext ? `- Passport & Entry Profile: ${visaContext}` : ""}
       
       Instructions:
       1. Calculate an integer matchScore (75-100) based on how well it fits.
       2. Provide accurate 3-letter uppercase IATA airport codes: "originIata" (nearest major hub to ${origin || "origin"}) and "destinationIata" (main airport for ${specificDestination.trim()}).
       3. Write a custom, personalized whyItFits explaining why this destination fits their dates/seasonality, party composition, interests, and duration.
-      4. For the flight estimates (per person roundtrip USD) and 3 recommended hotels (budget, mid, and luxury), provide realistic real-world data and pricing tuned to their travel window (${dateWindow}) and budget (${budgetContext}).
-      5. Ensure the return JSON schema is followed exactly. Return an array containing exactly 1 item.`;
+      ${visaContext ? '4. Include a concise 1-sentence "entryNote" summarizing the visa/entry expectation for this passport/residence profile (mentioning any city-zone exception like Sharm El Sheikh vs Cairo or residency unlock if relevant).' : ""}
+      5. For the flight estimates (per person roundtrip USD) and 3 recommended hotels (budget, mid, and luxury), provide realistic real-world data and pricing tuned to their travel window (${dateWindow}) and budget (${budgetContext}).
+      6. Ensure the return JSON schema is followed exactly. Return an array containing exactly 1 item.`;
     } else {
       prompt = `Analyze the traveler's profile and recommend EXACTLY 3 diverse, high-quality vacation destinations from around the world that best fit their preferences.
       
@@ -119,14 +133,16 @@ export async function POST(req: NextRequest) {
       - Vibe & Interests: ${interests && interests.length > 0 ? interests.join(", ") : "general explore"}
       - Budget Level: ${budgetContext}
       - Specific Desires or Description: "${additionalDetails || "No further details"}"
+      ${visaContext ? `- Passport & Entry Profile: ${visaContext}` : ""}
       
       Instructions:
-      1. Recommend exactly 3 different matching destinations from anywhere in the world that shine during ${dateWindow} and fit ${budgetContext}. Do not repeat recommendations.
+      1. Recommend exactly 3 different matching destinations from anywhere in the world that shine during ${dateWindow} and fit ${budgetContext}. Do not repeat recommendations.${visaPreference === "visa_friendly" ? " Prioritize destinations that are visa-free, Visa on Arrival, quick e-Visa, or city-zone exempt for their passport and held visas." : ""}
       2. For each recommendation, calculate an integer matchScore (75-100) based on how well it fits.
       3. Provide accurate 3-letter uppercase IATA airport codes: "originIata" (nearest major hub to ${origin || "origin"}) and "destinationIata" (primary international airport for that destination).
       4. Write a custom, personalized whyItFits explaining why this destination fits their specific travel window, companions, interests, and budget.
-      5. Provide realistic roundtrip flight cost estimates per person in USD and 3 distinct real hotels (budget, mid, and luxury) for each destination.
-      6. Ensure the return JSON schema is followed exactly. Return an array containing exactly 3 items.`;
+      ${visaContext ? '5. Include a concise 1-sentence "entryNote" summarizing visa status, residency unlock, or city-zone nuance for their passport.' : ""}
+      6. Provide realistic roundtrip flight cost estimates per person in USD and 3 distinct real hotels (budget, mid, and luxury) for each destination.
+      7. Ensure the return JSON schema is followed exactly. Return an array containing exactly 3 items.`;
     }
 
     const destinationsText = await generateContentWithFallback(
@@ -149,6 +165,7 @@ export async function POST(req: NextRequest) {
             whyItFits: { type: Type.STRING, description: "Specific justification why this perfectly fits their dates, budget, interests, and companions." },
             bestSeason: { type: Type.STRING, description: "Best time of the year to visit for budget or weather (e.g. October to April)." },
             localVibe: { type: Type.STRING, description: "A descriptive phrase of the atmosphere." },
+            entryNote: { type: Type.STRING, description: "Concise 1-sentence visa or entry summary when passport info is provided, otherwise empty string." },
             estimatedFlightCost: {
               type: Type.OBJECT,
               properties: {

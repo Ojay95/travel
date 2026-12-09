@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/src/lib/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { createFirestoreDocumentWithServerTimestamp } from '@/src/lib/firestoreRestServer';
 
 const ALLOWED_EXACT_OR_SUBDOMAINS = [
   'booking.com',
@@ -93,19 +92,19 @@ export async function GET(request: Request) {
 
   // Record click event without fabricated payout estimates (payout remains 0 until reconciled via partner stats)
   try {
-    const clicksRef = collection(db, 'affiliate_clicks');
-    addDoc(clicksRef, {
-      dest: safeDest,
-      subId: safeSubId,
-      destinationCity,
-      travelType,
-      session,
-      payout: 0,
-      brand,
-      timestamp: serverTimestamp(),
-    }).catch((err) => {
-      console.error('[Affiliate Tracker] Non-blocking database write failed:', err);
-    });
+    void createFirestoreDocumentWithServerTimestamp(
+      'affiliate_clicks',
+      {
+        dest: { stringValue: safeDest },
+        subId: { stringValue: safeSubId },
+        destinationCity: { stringValue: destinationCity },
+        travelType: { stringValue: travelType },
+        session: { stringValue: session },
+        payout: { integerValue: '0' },
+        brand: { stringValue: brand },
+      },
+      'clk'
+    );
   } catch (err) {
     console.error('[Affiliate Tracker] Failed to initiate click logging:', err);
   }

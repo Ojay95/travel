@@ -1,14 +1,15 @@
 "use client";
 
 import React, { useState } from 'react';
-import { Destination, ItineraryDay, RecommendedHotel, UserInputs } from '../types';
+import { Destination, ItineraryDay, RecommendedHotel, UserInputs, VisaLookupResult } from '../types';
 import { 
   Calendar, Check, Edit, ArrowLeft, 
   MapPin, Coffee, Utensils, Lightbulb, ClipboardList, 
   Sparkles, DollarSign, Bookmark, Share2, 
   Compass, AlertTriangle, X, ExternalLink, Plane, Hotel,
-  FolderUp, Copy, Ticket, RefreshCw, Car, Smartphone
+  FolderUp, Copy, Ticket, RefreshCw, Car, Smartphone, ShieldCheck
 } from 'lucide-react';
+import { PASSPORT_OPTIONS, VISA_STATUS_META } from '../lib/visaData';
 import { motion, AnimatePresence } from 'motion/react';
 import { auth } from '../lib/firebase';
 import {
@@ -123,6 +124,40 @@ export default function ItineraryWorkspace({
   // Custom airline class state for flights search
   const [cabinClass, setCabinClass] = useState<'economy' | 'business'>('economy');
   const [stops, setStops] = useState<'all' | 'direct'>('all');
+
+  // Entry & Visa Readiness widget state
+  const [workspacePassport, setWorkspacePassport] = useState<string>(userInputs.passportCountry || 'Nigeria');
+  const [visaCheckLoading, setVisaCheckLoading] = useState(false);
+  const [visaCheckError, setVisaCheckError] = useState<string | null>(null);
+  const [visaCheckResult, setVisaCheckResult] = useState<VisaLookupResult | null>(null);
+
+  const runWorkspaceVisaCheck = async () => {
+    setVisaCheckLoading(true);
+    setVisaCheckError(null);
+    try {
+      const destString = [destination.name, destination.country].filter(Boolean).join(', ');
+      const res = await fetch('/api/visa-check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          passportCountry: workspacePassport,
+          residenceCountry: userInputs.residenceCountry || 'Same as passport',
+          heldVisas: userInputs.heldVisas || [],
+          origin: userInputs.origin || '',
+          destination: destString,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || 'Could not load visa guidance.');
+      }
+      setVisaCheckResult(data as VisaLookupResult);
+    } catch (err: any) {
+      setVisaCheckError(err?.message || 'Unable to verify visa steps.');
+    } finally {
+      setVisaCheckLoading(false);
+    }
+  };
 
   const getUserIdOrSessionId = () => {
     const currentUser = auth.currentUser;
@@ -1038,6 +1073,132 @@ export default function ItineraryWorkspace({
                   <ExternalLink className="w-3 h-3 text-slate-400 shrink-0" />
                 </a>
               </div>
+            </div>
+          </div>
+
+          {/* Entry & Visa Readiness Card */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 font-sans">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5 font-display">
+                  <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0" />
+                  <span>Entry &amp; Visa Readiness</span>
+                </h2>
+                <p className="text-[11px] text-slate-500 mt-0.5 leading-normal">
+                  Check visa steps, city-zone rules, and transit traps for {destination.name}.
+                </p>
+              </div>
+            </div>
+
+            {destination.entryNote && destination.entryNote.trim() && (
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed">
+                {destination.entryNote}
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <label htmlFor="workspace-passport-select" className="block text-[11px] font-bold text-slate-700">
+                Passport Nationality
+              </label>
+              <select
+                id="workspace-passport-select"
+                value={workspacePassport}
+                onChange={(e) => {
+                  setWorkspacePassport(e.target.value);
+                  setVisaCheckResult(null);
+                }}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none"
+              >
+                {PASSPORT_OPTIONS.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+              {(userInputs.residenceCountry && userInputs.residenceCountry !== 'Same as passport') ||
+              (userInputs.heldVisas && userInputs.heldVisas.length > 0) ? (
+                <p className="text-[11px] text-slate-500 leading-snug">
+                  Active context:{' '}
+                  {[
+                    userInputs.residenceCountry && userInputs.residenceCountry !== 'Same as passport'
+                      ? `Resident in ${userInputs.residenceCountry}`
+                      : null,
+                    ...(userInputs.heldVisas || []),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              ) : null}
+            </div>
+
+            <button
+              type="button"
+              onClick={runWorkspaceVisaCheck}
+              disabled={visaCheckLoading}
+              className="w-full py-2.5 px-3 bg-slate-950 hover:bg-blue-600 disabled:bg-slate-400 text-white text-xs font-bold rounded-xl transition cursor-pointer whitespace-nowrap"
+            >
+              {visaCheckLoading ? 'Checking Live Entry Rules...' : `Check Visa Steps for ${destination.name}`}
+            </button>
+
+            {visaCheckError && (
+              <p className="text-[11px] text-red-700 bg-red-50 border border-red-200 rounded-lg p-2.5">
+                {visaCheckError}
+              </p>
+            )}
+
+            {visaCheckResult && (
+              <div className="space-y-3 pt-2 border-t border-slate-100 text-xs">
+                <div>
+                  <span className={`font-bold ${VISA_STATUS_META[visaCheckResult.status].toneClass}`}>
+                    {visaCheckResult.statusLabel}
+                  </span>
+                  <p className="font-semibold text-slate-900 mt-1 leading-snug">
+                    {visaCheckResult.headline}
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-1 tabular-nums">
+                    Stay: {visaCheckResult.maxStay} &middot; Lead time: {visaCheckResult.leadTime} &middot; Fee: {visaCheckResult.estimatedFee}
+                  </p>
+                </div>
+
+                {visaCheckResult.cityExceptions.length > 0 && (
+                  <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-950 leading-relaxed">
+                    <span className="font-bold block">{visaCheckResult.cityExceptions[0].zone}</span>
+                    <span>{visaCheckResult.cityExceptions[0].comparisonNote}</span>
+                  </div>
+                )}
+
+                {visaCheckResult.transitWarning && (
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    <strong className="text-slate-900">Transit note:</strong> {visaCheckResult.transitWarning}
+                  </p>
+                )}
+
+                {visaCheckResult.officialLinks[0] && (
+                  <a
+                    href={visaCheckResult.officialLinks[0].uri}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 hover:underline"
+                  >
+                    <span>{visaCheckResult.officialLinks[0].title}</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+              </div>
+            )}
+
+            <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
+              <span className="text-slate-500">
+                {userInputs.startDate ? `Departing ${userInputs.startDate}` : 'Verify with Timatic'}
+              </span>
+              <a
+                href={`/visa?destination=${encodeURIComponent(
+                  [destination.name, destination.country].filter(Boolean).join(', ')
+                )}&passport=${encodeURIComponent(workspacePassport)}`}
+                className="font-bold text-blue-700 hover:underline whitespace-nowrap shrink-0"
+              >
+                Open Full Explorer &rarr;
+              </a>
             </div>
           </div>
 

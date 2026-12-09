@@ -103,7 +103,7 @@ export async function getUserPlans(userId: string): Promise<VacationPlan[]> {
   const path = 'plans';
   try {
     const plansRef = collection(db, path);
-    const q = query(plansRef, where('userId', '==', userId));
+    const q = query(plansRef, where('userId', '==', userId), limit(100));
     const querySnapshot = await getDocs(q);
     const plans: VacationPlan[] = [];
     querySnapshot.forEach((docSnap) => {
@@ -365,9 +365,9 @@ export async function clearLogs(): Promise<{ traffic: number; clicks: number; pl
     const plannerRef = collection(db, 'planner_events');
 
     const [trafficSnap, clicksSnap, plannerSnap] = await Promise.all([
-      getDocs(trafficRef),
-      getDocs(clicksRef),
-      getDocs(plannerRef),
+      getDocs(query(trafficRef, limit(500))),
+      getDocs(query(clicksRef, limit(500))),
+      getDocs(query(plannerRef, limit(500))),
     ]);
 
     const promises: Promise<void>[] = [];

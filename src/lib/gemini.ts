@@ -92,3 +92,76 @@ export async function generateContentWithFallback(
 
   throw lastError || new Error("Failed to generate content block across standard Gemini model paths");
 }
+
+export interface GroundedSearchSource {
+  title: string;
+  uri: string;
+}
+
+export async function generateGroundedVisaGuidance(params: {
+  prompt: string;
+  systemInstruction: string;
+  responseSchema: any;
+}): Promise<{ jsonText: string; sources: GroundedSearchSource[]; groundedWithSearch: boolean }> {
+  const client = getGeminiClient();
+  const sources: GroundedSearchSource[] = [];
+  let groundedNotes = "";
+  let groundedWithSearch = false;
+
+  // Step 1: Run Google Search grounding via Gemini 4 Hydrogen (free-tier general model)
+  try {
+    const startedAt = Date.now();
+    const searchRes = await client.models.generateContent({
+      model: "gemini-4-hydrogen",
+      contents: params.prompt,
+      config: {
+        systemInstruction: params.systemInstruction,
+        tools: [{ googleSearch: {} }],
+      },
+    });
+
+    if (searchRes.text) {
+      groundedNotes = searchRes.text;
+      groundedWithSearch = true;
+    }
+
+    const chunks = searchRes.candidates?.[0]?.groundingMetadata?.groundingChunks;
+    if (Array.isArray(chunks)) {
+      const seen = new Set<string>();
+      for (const chunk of chunks) {
+        const uri = chunk?.web?.uri;
+        const title = chunk?.web?.title;
+        if (typeof uri === "string" && uri.startsWith("http") && !seen.has(uri)) {
+          seen.add(uri);
+          sources.push({
+            uri,
+            title: typeof title === "string" && title.trim() ? title.trim() : new URL(uri).hostname,
+          });
+        }
+      }
+    }
+    console.log(
+      `[Gemini Search Grounding] gemini-4-hydrogen returned ${sources.length} sources in ${Date.now() - startedAt}ms`
+    );
+  } catch (err: any) {
+    console.warn("[Gemini Search Grounding] Search step failed, falling back to structured guidance:", err?.message || err);
+  }
+
+  // Step 2: Convert grounded research (or direct prompt fallback) into strict JSON schema
+  const extractionPrompt = groundedNotes
+    ? `Structure the following verified visa research notes into the exact JSON schema requested. Preserve every city-zone exception (e.g. Sharm El Sheikh vs Cairo), residency/held-visa unlock detail, document requirement, realistic lead time, fee estimate, and official URLs accurately.\n\nResearch Notes:\n${groundedNotes}\n\nOriginal Request:\n${params.prompt}`
+    : params.prompt;
+
+  const jsonText = await generateContentWithFallback(
+    extractionPrompt,
+    `${params.systemInstruction} Output strictly valid JSON matching the schema.`,
+    params.responseSchema
+  );
+
+  return {
+    jsonText,
+    sources,
+    groundedWithSearch,
+  };
+}
+

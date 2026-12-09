@@ -18,6 +18,7 @@ export interface Destination {
   whyItFits: string;
   bestSeason: string;
   localVibe: string;
+  entryNote?: string;
   estimatedFlightCost: {
     minPrice: number;
     maxPrice: number;
@@ -75,6 +76,10 @@ export interface UserInputs {
   targetBudget?: number;
   additionalDetails: string;
   specificDestination?: string;
+  passportCountry?: string;
+  residenceCountry?: string;
+  heldVisas?: string[];
+  visaPreference?: 'any' | 'visa_friendly';
 }
 
 export interface VacationPlan {
@@ -193,6 +198,77 @@ export interface SeasonalHub {
   status: BlogStatus;
   createdAt: string;
   updatedAt: string;
+}
+
+export type VisaStatusCategory =
+  | 'visa_free'
+  | 'zone_exception'
+  | 'e_visa'
+  | 'visa_on_arrival'
+  | 'embassy_visa';
+
+export interface VisaCityException {
+  zone: string;
+  ruleSummary: string;
+  comparisonNote: string;
+}
+
+export interface VisaProcessStep {
+  step: number;
+  title: string;
+  detail: string;
+}
+
+export interface VisaSourceLink {
+  title: string;
+  uri: string;
+}
+
+export interface CuratedVisaRule {
+  id: string;
+  destination: string;
+  country: string;
+  region: 'Africa' | 'Asia' | 'Europe' | 'Americas' | 'Middle East' | 'Oceania';
+  passportMatches: string[];
+  requiresResidenceOrVisaAnyOf?: string[];
+  status: VisaStatusCategory;
+  statusLabel: string;
+  maxStay: string;
+  leadTime: string;
+  estimatedFee: string;
+  headline: string;
+  summary: string;
+  cityException?: VisaCityException;
+  residencyUnlockNote?: string;
+  transitWarning?: string;
+  documentsChecklist: string[];
+  officialPortalUrl?: string;
+  officialPortalLabel?: string;
+}
+
+export interface VisaLookupResult {
+  passportCountry: string;
+  residenceCountry: string;
+  heldVisas: string[];
+  origin: string;
+  destination: string;
+  status: VisaStatusCategory;
+  statusLabel: string;
+  headline: string;
+  summary: string;
+  maxStay: string;
+  leadTime: string;
+  estimatedFee: string;
+  cityExceptions: VisaCityException[];
+  residencyUnlockNote: string;
+  transitWarning: string;
+  steps: VisaProcessStep[];
+  documentsChecklist: string[];
+  officialLinks: VisaSourceLink[];
+  groundingSources: VisaSourceLink[];
+  groundedWithSearch: boolean;
+  lastChecked: string;
+  disclaimer: string;
 }
 
 

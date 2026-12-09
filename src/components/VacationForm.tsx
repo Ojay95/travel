@@ -5,8 +5,16 @@ import { UserInputs } from '../types';
 import {
   Compass, Calendar, Users, DollarSign, Sparkles, MapPin, Search,
   ArrowLeft, Sun, Trees, Landmark, Utensils, Mountain, HeartPulse,
-  ShoppingBag, Wine, FerrisWheel, User, Heart, UsersRound
+  ShoppingBag, Wine, FerrisWheel, User, Heart, UsersRound,
+  ShieldCheck, ChevronDown
 } from 'lucide-react';
+import {
+  PASSPORT_OPTIONS,
+  RESIDENCE_OPTIONS,
+  HELD_VISA_OPTIONS,
+  PASSPORT_PREFS_STORAGE_KEY,
+  SavedPassportPrefs,
+} from '../lib/visaData';
 import { motion } from 'motion/react';
 
 interface VacationFormProps {
@@ -70,6 +78,11 @@ export default function VacationForm({ onSubmit, onBack, isLoading, loadingStage
   const [additionalDetails, setAdditionalDetails] = useState('');
   const [planningMode, setPlanningMode] = useState<'recommend' | 'specific'>('recommend');
   const [specificDestination, setSpecificDestination] = useState('');
+  const [showPassportPanel, setShowPassportPanel] = useState(false);
+  const [passportCountry, setPassportCountry] = useState('');
+  const [residenceCountry, setResidenceCountry] = useState('Same as passport');
+  const [heldVisas, setHeldVisas] = useState<string[]>([]);
+  const [visaPreference, setVisaPreference] = useState<'any' | 'visa_friendly'>('any');
 
   React.useEffect(() => {
     const heroPrompt = localStorage.getItem('aventur_hero_prompt');
@@ -140,6 +153,34 @@ export default function VacationForm({ onSubmit, onBack, isLoading, loadingStage
     if (seasonContext) {
       localStorage.removeItem('aventur_season_context');
     }
+
+    const originHint = localStorage.getItem('aventur_origin_hint');
+    if (originHint) {
+      setOrigin(originHint);
+      localStorage.removeItem('aventur_origin_hint');
+    }
+
+    const savedPrefsRaw = localStorage.getItem(PASSPORT_PREFS_STORAGE_KEY);
+    if (savedPrefsRaw) {
+      try {
+        const parsed = JSON.parse(savedPrefsRaw) as Partial<SavedPassportPrefs>;
+        if (parsed.passportCountry) {
+          setPassportCountry(parsed.passportCountry);
+          setShowPassportPanel(true);
+        }
+        if (parsed.residenceCountry) {
+          setResidenceCountry(parsed.residenceCountry);
+        }
+        if (Array.isArray(parsed.heldVisas)) {
+          setHeldVisas(parsed.heldVisas);
+        }
+        if (parsed.visaPreference === 'visa_friendly' || parsed.visaPreference === 'any') {
+          setVisaPreference(parsed.visaPreference);
+        }
+      } catch {
+        // ignore invalid saved passport preferences
+      }
+    }
   }, []);
 
   const handleDurationChange = (nextDuration: number) => {
@@ -192,11 +233,31 @@ export default function VacationForm({ onSubmit, onBack, isLoading, loadingStage
     }
   };
 
+  const toggleHeldVisa = (label: string) => {
+    setHeldVisas((prev) =>
+      prev.includes(label) ? prev.filter((item) => item !== label) : [...prev, label]
+    );
+  };
+
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!origin.trim()) return;
     if (planningMode === 'specific' && !specificDestination.trim()) return;
     const parsedTargetBudget = Number(targetBudgetInput);
+
+    const trimmedPassport = passportCountry.trim();
+    if (trimmedPassport) {
+      localStorage.setItem(
+        PASSPORT_PREFS_STORAGE_KEY,
+        JSON.stringify({
+          passportCountry: trimmedPassport,
+          residenceCountry,
+          heldVisas,
+          visaPreference,
+        })
+      );
+    }
+
     onSubmit({
       origin: origin.trim(),
       duration,
@@ -209,7 +270,11 @@ export default function VacationForm({ onSubmit, onBack, isLoading, loadingStage
       budgetCategory,
       targetBudget: parsedTargetBudget > 0 ? Math.round(parsedTargetBudget) : undefined,
       additionalDetails: additionalDetails.trim(),
-      specificDestination: planningMode === 'specific' ? specificDestination.trim() : undefined
+      specificDestination: planningMode === 'specific' ? specificDestination.trim() : undefined,
+      passportCountry: trimmedPassport || undefined,
+      residenceCountry: trimmedPassport ? residenceCountry : undefined,
+      heldVisas: trimmedPassport && heldVisas.length > 0 ? heldVisas : undefined,
+      visaPreference: trimmedPassport ? visaPreference : undefined,
     });
   };
 
@@ -592,6 +657,138 @@ export default function VacationForm({ onSubmit, onBack, isLoading, loadingStage
               ))}
             </div>
           </div>
+        </div>
+
+        {/* Row 5.5: Optional Passport & Entry Preferences */}
+        <div className="border border-slate-200 rounded-xl bg-slate-50/70 overflow-hidden">
+          <button
+            type="button"
+            id="btn-toggle-passport-prefs"
+            onClick={() => setShowPassportPanel((prev) => !prev)}
+            className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-100/70 transition cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0" />
+              <div className="min-w-0">
+                <span className="text-sm font-semibold text-slate-800 block">
+                  Passport &amp; Entry Check{' '}
+                  <span className="font-normal text-slate-500 text-xs">(Optional)</span>
+                </span>
+                <span className="text-xs text-slate-500 block truncate">
+                  {passportCountry
+                    ? `${passportCountry} passport${
+                        residenceCountry !== 'Same as passport' ? ` · Residing in ${residenceCountry}` : ''
+                      }${heldVisas.length > 0 ? ` · ${heldVisas.length} held visa${heldVisas.length > 1 ? 's' : ''}` : ''}`
+                    : 'Factor your passport, residence status, or UK/US/Schengen visas into destination matching'}
+                </span>
+              </div>
+            </div>
+            <ChevronDown
+              className={`w-4 h-4 text-slate-500 shrink-0 transition-transform ${
+                showPassportPanel ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+
+          {showPassportPanel && (
+            <div className="p-4 pt-3 border-t border-slate-200 bg-white space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="passport-country-select" className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Passport Nationality
+                  </label>
+                  <select
+                    id="passport-country-select"
+                    value={passportCountry}
+                    onChange={(e) => setPassportCountry(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                  >
+                    <option value="">Skip passport check</option>
+                    {PASSPORT_OPTIONS.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="residence-country-select" className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Currently Living In / Legal Residence
+                  </label>
+                  <select
+                    id="residence-country-select"
+                    value={residenceCountry}
+                    onChange={(e) => setResidenceCountry(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                  >
+                    {RESIDENCE_OPTIONS.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <span className="block text-xs font-bold text-slate-700">
+                  Active Multi-Entry Visas / Residence Permits Held (Unlocks more countries)
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {HELD_VISA_OPTIONS.map((visa) => {
+                    const active = heldVisas.includes(visa);
+                    return (
+                      <button
+                        key={visa}
+                        type="button"
+                        onClick={() => toggleHeldVisa(visa)}
+                        className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+                          active
+                            ? 'bg-blue-600 text-white border-blue-600'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        {visa}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {planningMode === 'recommend' && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                  <span className="text-xs font-semibold text-slate-700">
+                    Entry Matching Preference
+                  </span>
+                  <div className="inline-flex bg-slate-100 p-1 rounded-lg self-start sm:self-auto">
+                    <button
+                      type="button"
+                      onClick={() => setVisaPreference('any')}
+                      className={`px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+                        visaPreference === 'any'
+                          ? 'bg-white text-slate-950 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      All Destinations
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVisaPreference('visa_friendly')}
+                      className={`px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+                        visaPreference === 'visa_friendly'
+                          ? 'bg-blue-600 text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Prefer Visa-Free / e-Visa
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Loading feedback banner */}

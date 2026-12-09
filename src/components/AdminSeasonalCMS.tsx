@@ -95,7 +95,7 @@ const EMPTY_SEASONAL_FORM: SeasonalFormState = {
   bestBookingWindow: '',
   tagline: '',
   overview: '',
-  coverImageUrl: '/images/guides/guide-2.webp',
+  coverImageUrl: '/images/seasons/detty-december-lagos.jpg',
   coverImageAlt: '',
   plannerSeedNotes: '',
   plannerSuggestedDays: 6,
@@ -1067,7 +1067,7 @@ export default function AdminSeasonalCMS({
                   type="text"
                   value={form.coverImageUrl}
                   onChange={(e) => setForm((prev) => ({ ...prev, coverImageUrl: e.target.value }))}
-                  placeholder="/images/guides/guide-2.webp"
+                  placeholder="/images/seasons/detty-december-lagos.jpg"
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs text-slate-900 font-mono"
                 />
               </div>

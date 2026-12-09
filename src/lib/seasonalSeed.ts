@@ -79,8 +79,8 @@ export const STARTER_SEASONAL_HUBS: SeasonalHub[] = [
       'Every December, diaspora travelers and culture seekers converge on Lagos and Accra for Afrobeats festivals, beach clubs, art pop-ups, and family reunions.',
     overview:
       'What began in Lagos as an end-of-year homecoming celebration has grown into West Africa’s defining annual cultural travel wave. Between mid-December and early January, Victoria Island, Ikoyi, and Lekki in Lagos—alongside Osu, Labone, and Cantonments in Accra—host headline Afrobeats concerts, fashion pop-ups, boat cruises, culinary residencies, and beach parties. Because international flights and short-let apartments surge sharply after October, planning neighborhoods, airport transfers, cashless payments, and multi-day pacing months early keeps your December stress-free and cost-predictable.',
-    coverImageUrl: '/images/guides/guide-2.webp',
-    coverImageAlt: 'Sunlit Atlantic coastline overlooking West African beach resorts during December festivities',
+    coverImageUrl: '/images/seasons/detty-december-lagos.jpg',
+    coverImageAlt: 'Golden hour oceanfront beach club boardwalk with string lights in Lagos during Detty December',
     plannerSeedNotes:
       'Detty December seasonal trip covering Afrobeats concerts, waterfront dining, beach club afternoons, and cultural heritage stops across Victoria Island/Ikoyi or Accra Osu with pre-arranged airport transfers.',
     plannerSuggestedDays: 7,
@@ -218,8 +218,8 @@ export const STARTER_SEASONAL_HUBS: SeasonalHub[] = [
       'Long sunny evenings, Kirstenbosch sunset concerts, Atlantic beaches, and Cape Winelands harvests draw global travelers south all summer.',
     overview:
       'While the Northern Hemisphere bundles up, Cape Town enters crisp Mediterranean summer weather with warm golden afternoons lasting until 8 PM. Visitors split their days between Table Mountain cable car mornings, penguin colonies at Boulders Beach, and open-air tastings in Stellenbosch and Franschhoek.',
-    coverImageUrl: '/images/destinations/serengeti-tanzania.webp',
-    coverImageAlt: 'Sunlit coastal cliffs and golden savannah landscape in Southern Africa',
+    coverImageUrl: '/images/seasons/cape-town-summer.jpg',
+    coverImageAlt: 'Table Mountain and Twelve Apostles rising behind turquoise Camps Bay beach cove in Cape Town',
     plannerSeedNotes:
       'Cape Town summer seasonal trip balancing Table Mountain hikes, Camps Bay sunset beaches, Cape Peninsula scenic drive, and a Stellenbosch/Franschhoek vineyard day.',
     plannerSuggestedDays: 6,
@@ -421,8 +421,8 @@ export const STARTER_SEASONAL_HUBS: SeasonalHub[] = [
       'Thailand rings in the traditional New Year with temple merit-making, street food parades, and the world’s largest friendly water celebration.',
     overview:
       'Every April, Thailand transforms the hottest week of spring into Songkran—three days combining respectful morning temple traditions with joyful citywide water celebrations. Chiang Mai’s square Old City moat turns into an energetic walking carnival, while Bangkok contrasts quiet historic Wat ceremonies with lively street zones in Silom and Siam.',
-    coverImageUrl: '/images/places/place-1.webp',
-    coverImageAlt: 'Golden temple spires and vibrant Southeast Asian street scenes during Songkran',
+    coverImageUrl: '/images/seasons/thailand-songkran.jpg',
+    coverImageAlt: 'Golden northern Thai Lanna temple beside a festive water-lined moat in Chiang Mai during Songkran',
     plannerSeedNotes:
       'Thailand Songkran New Year seasonal trip balancing morning temple visits, night market street food, waterproof festival day in Chiang Mai Old City, and island recovery afterward.',
     plannerSuggestedDays: 6,
@@ -518,8 +518,8 @@ export const STARTER_SEASONAL_HUBS: SeasonalHub[] = [
       'Crisp blue skies turn centuries-old palace courtyards, mountain cable cars, and wooden temples crimson and gold across Korea and Japan.',
     overview:
       'Autumn (momiji in Japan, danpung in Korea) offers noticeably cooler walking weather than summer and steadier foliage windows than spring cherry blossoms. Visitors split itineraries between Seoul’s royal palaces and Namsan trails in late October/early November before heading to Kyoto’s illuminated temple gardens through late November.',
-    coverImageUrl: '/images/guides/guide-3.webp',
-    coverImageAlt: 'Crimson maple foliage framing classic East Asian temple architecture',
+    coverImageUrl: '/images/seasons/east-asia-autumn.jpg',
+    coverImageAlt: 'Crimson maple foliage framing a wooden heritage temple garden bridge in Kyoto and Seoul',
     plannerSeedNotes:
       'East Asia Autumn Foliage cultural trip pairing Seoul historic palaces, Bukchon Hanok Village, Nami Island or Seoraksan foliage, and street markets in cool crisp weather.',
     plannerSuggestedDays: 7,
@@ -615,8 +615,8 @@ export const STARTER_SEASONAL_HUBS: SeasonalHub[] = [
       'Timber stalls, mulled wine mugs, cathedral choirs, and snow-dusted squares link effortless Central European rail routes all Advent.',
     overview:
       'Across Austria, Alsace, and Bavaria, historic town squares light up from late November through December 23 with centuries-old craft markets. Linking two or three cities—such as Vienna, Salzburg, and Nuremberg, or Strasbourg and Colmar—by high-speed train keeps transit effortless while avoiding winter driving.',
-    coverImageUrl: '/images/places/place-2.webp',
-    coverImageAlt: 'Historic European town square illuminated for winter Advent markets',
+    coverImageUrl: '/images/seasons/europe-christmas-markets.jpg',
+    coverImageAlt: 'Illuminated European cobblestone town square with timber Christmas market chalets and Gothic spire',
     plannerSeedNotes:
       'European Christmas Markets rail trip focusing on walkable old towns in Vienna and Salzburg/Strasbourg, classical concerts, heated indoor museums, and Advent stalls.',
     plannerSuggestedDays: 6,
@@ -809,8 +809,8 @@ export const STARTER_SEASONAL_HUBS: SeasonalHub[] = [
       'Samba school parades, sunrise neighborhood blocos, and tropical beach energy make Rio Carnival one of the planet’s grandest cultural spectacles.',
     overview:
       'Each pre-Lenten February or early March, Rio de Janeiro comes alive with hundreds of free neighborhood street parades (blocos) by day and dazzling Special Group samba school competitions inside the Sambadrome by night. Pairing safe Zona Sul beach stays near the Metro with early ticket planning lets travelers enjoy both world-class choreography and relaxed morning beach dips.',
-    coverImageUrl: '/images/destinations/machu-picchu-peru.webp',
-    coverImageAlt: 'Dramatic lush green peaks overlooking coastal bays in South America',
+    coverImageUrl: '/images/seasons/rio-carnival.jpg',
+    coverImageAlt: 'Twilight oceanfront promenade overlooking Sugarloaf Mountain and Copacabana in Rio de Janeiro',
     plannerSeedNotes:
       'Rio de Janeiro Carnival seasonal trip mixing Zona Sul beach mornings in Ipanema, curated neighborhood blocos, Christ the Redeemer early entry, and a Sambadrome parade night.',
     plannerSuggestedDays: 6,
@@ -906,8 +906,8 @@ export const STARTER_SEASONAL_HUBS: SeasonalHub[] = [
       'Marigold-draped courtyards, candlelit artisan vigils, pan de muerto bakeries, and lively street processions honor heritage across Mexico.',
     overview:
       'Few cultural holidays match the beauty and warmth of Día de los Muertos in Oaxaca City and Mexico City. Families and artisans spend days arranging intricate marigold ofrendas, sand tapestries, and copal incense while visitors experience respectful evening cemetery vigils, brass-band comparsas, and harvest-season mole and hot chocolate.',
-    coverImageUrl: '/images/destinations/petra-jordan.webp',
-    coverImageAlt: 'Warm terracotta stone courtyards lit by golden evening lanterns',
+    coverImageUrl: '/images/seasons/mexico-dia-muertos.jpg',
+    coverImageAlt: 'Lantern-lit Oaxacan courtyard draped in bright orange marigolds and colorful papel picado',
     plannerSeedNotes:
       'Día de los Muertos cultural trip combining Oaxaca Centro ofrenda walks, Jalatlaco street murals, Monte Albán sunrise, and Mexico City Roma/Coyoacán altars.',
     plannerSuggestedDays: 6,

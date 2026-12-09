@@ -1,5 +1,4 @@
-import { db } from './firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { createFirestoreDocumentWithServerTimestamp } from './firestoreRestServer';
 
 export type PlannerAction = 'find_destinations' | 'generate_itinerary' | 'remix_day';
 export type PlannerStatus = 'success' | 'error' | 'rate_limited';
@@ -22,8 +21,8 @@ function clampNonEmpty(val: unknown, maxLen: number, fallback: string): string {
 }
 
 /**
- * Records anonymized AI planner demand & endpoint reliability telemetry
- * without blocking API responses or storing user PII.
+ * Records anonymized AI planner demand & endpoint reliability telemetry via
+ * stateless Firestore REST commit without blocking API responses or storing user PII.
  */
 export function recordPlannerTelemetry(input: PlannerTelemetryInput): void {
   try {
@@ -39,22 +38,20 @@ export function recordPlannerTelemetry(input: PlannerTelemetryInput): void {
         ? Math.min(600000, latencyNum)
         : 0;
 
-    const payload = {
-      action: input.action,
-      status: input.status,
-      destination: clampNonEmpty(input.destination, 128, 'AI Discovery'),
-      origin: clampNonEmpty(input.origin, 128, 'Unspecified'),
-      budgetCategory: clampNonEmpty(input.budgetCategory, 32, 'Unspecified'),
-      companions: clampNonEmpty(input.companions, 32, 'Unspecified'),
-      durationDays: safeDuration,
-      latencyMs: safeLatency,
-      timestamp: serverTimestamp(),
-    };
-
-    const eventsRef = collection(db, 'planner_events');
-    addDoc(eventsRef, payload).catch((err) => {
-      console.warn('[Planner Telemetry] Non-blocking write skipped:', err);
-    });
+    void createFirestoreDocumentWithServerTimestamp(
+      'planner_events',
+      {
+        action: { stringValue: input.action },
+        status: { stringValue: input.status },
+        destination: { stringValue: clampNonEmpty(input.destination, 128, 'AI Discovery') },
+        origin: { stringValue: clampNonEmpty(input.origin, 128, 'Unspecified') },
+        budgetCategory: { stringValue: clampNonEmpty(input.budgetCategory, 32, 'Unspecified') },
+        companions: { stringValue: clampNonEmpty(input.companions, 32, 'Unspecified') },
+        durationDays: { integerValue: String(safeDuration) },
+        latencyMs: { integerValue: String(safeLatency) },
+      },
+      'pln'
+    );
   } catch (err) {
     console.warn('[Planner Telemetry] Failed to queue event:', err);
   }
