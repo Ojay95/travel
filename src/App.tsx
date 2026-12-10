@@ -19,7 +19,7 @@ import { trackEvent, getAnalyticsConsent } from './lib/analytics';
 import { 
   Luggage, Sparkles, FolderUp, 
   PlaneTakeoff, Globe, LogOut,
-  User, AlertTriangle, ShieldAlert
+  User, AlertTriangle, ShieldAlert, Menu, X
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -27,6 +27,7 @@ export default function App() {
   const [user, setUser] = useState<{ name: string; email: string } | null>(null);
   const [activePhase, setActivePhase] = useState<'journal' | 'form' | 'choices' | 'workspace'>('journal');
   const [cameFromChoices, setCameFromChoices] = useState(false);
+  const [isWorkspaceMobileMenuOpen, setIsWorkspaceMobileMenuOpen] = useState(false);
 
   // Load plans reactively from Dexie IndexedDB local-first database
   const savedPlans = useLiveQuery(
@@ -708,62 +709,179 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-gray-800 flex flex-col font-sans">
+    <div className="min-h-screen bg-slate-50 text-gray-800 flex flex-col font-sans overflow-x-clip">
       
-      {/* Brand Header */}
+      {/* Floating Brand Header matching Landing Page */}
       {(user || sharedPlan) && (
-        <header className="bg-white border-b border-slate-200 shadow-xs sticky top-0 z-50">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-            <Link
-              href="/"
-              onClick={() => { if (user) setActivePhase('journal'); }}
-              className="flex items-center gap-2 group cursor-pointer"
-              id="brand-navigation-logo"
-              aria-label="Aventtur home"
-            >
-              <AventurLogo size="sm" showTagline={true} />
-              {isOffline && (
-                <span className="text-[9px] font-black text-amber-800 bg-amber-100 border border-amber-200 px-1.5 py-0.5 rounded-md uppercase tracking-wider animate-pulse inline-block leading-none self-center ml-1">
-                  Offline
-                </span>
-              )}
-            </Link>
+        <div className="sticky top-4 z-50 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+          <header className="w-full bg-white/80 backdrop-blur-md border border-slate-200/80 rounded-2xl shadow-sm transition-all">
+            <div className="px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+              <Link
+                href="/"
+                onClick={() => {
+                  if (user) setActivePhase('journal');
+                  setIsWorkspaceMobileMenuOpen(false);
+                }}
+                className="flex items-center gap-2 group cursor-pointer shrink-0"
+                id="brand-navigation-logo"
+                aria-label="Aventtur home"
+              >
+                <AventurLogo size="sm" showTagline={true} />
+                {isOffline && (
+                  <span className="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-200 px-1.5 py-0.5 rounded uppercase tracking-wider leading-none self-center ml-1 whitespace-nowrap">
+                    Offline
+                  </span>
+                )}
+              </Link>
 
-            {/* Quick Nav elements / authenticated profile state */}
-            {user ? (
-              <div className="flex items-center gap-2 sm:gap-3">
-                <nav className="flex items-center gap-1">
+              {/* Desktop Navigation & User Actions */}
+              {user ? (
+                <>
+                  <nav
+                    aria-label="Workspace navigation"
+                    className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setActivePhase('journal')}
+                      className={`hover:text-blue-600 transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+                        activePhase === 'journal' ? 'text-blue-600 font-semibold' : ''
+                      }`}
+                    >
+                      <Luggage className="w-4 h-4 shrink-0" />
+                      <span>Offline Itinerary</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserInputs(null);
+                        setDestinations([]);
+                        setActivePhase('form');
+                      }}
+                      className={`hover:text-blue-600 transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+                        activePhase === 'form' ? 'text-blue-600 font-semibold' : ''
+                      }`}
+                    >
+                      <PlaneTakeoff className="w-4 h-4 shrink-0" />
+                      <span>Plan Vacation</span>
+                    </button>
+                    <Link
+                      href="/seasons"
+                      className="hover:text-blue-600 transition-colors whitespace-nowrap shrink-0"
+                    >
+                      Seasons
+                    </Link>
+                    <Link
+                      href="/visa"
+                      className="hover:text-blue-600 transition-colors whitespace-nowrap shrink-0"
+                    >
+                      Visa Explorer
+                    </Link>
+                  </nav>
+
+                  <div className="flex items-center gap-3 shrink-0">
+                    <div className="hidden md:flex items-center gap-3">
+                      <span className="text-xs font-semibold text-slate-700 flex items-center gap-1.5 select-none max-w-[140px] truncate">
+                        <User className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                        <span className="truncate">{user.name}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          auth.signOut().catch(console.error);
+                          localStorage.removeItem('aventur_user_session');
+                          setUser(null);
+                          setUserInputs(null);
+                          setDestinations([]);
+                          setActivePhase('journal');
+                        }}
+                        title={user.email === 'guest' ? 'Exit Guest Session' : 'Sign Out'}
+                        id="btn-header-logout"
+                        className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-sm transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 shrink-0"
+                      >
+                        <LogOut className="w-3.5 h-3.5 shrink-0" />
+                        <span>{user.email === 'guest' ? 'Exit Guest' : 'Sign Out'}</span>
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsWorkspaceMobileMenuOpen((prev) => !prev)}
+                      className="md:hidden p-2 text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                      aria-label="Toggle Workspace Navigation"
+                    >
+                      {isWorkspaceMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="flex items-center gap-2 text-xs select-none shrink-0">
+                  <span className="text-slate-600 font-semibold tracking-wider uppercase text-[10px] whitespace-nowrap">
+                    Shared Preview
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Mobile Nav Dropdown matching Landing Page Header */}
+            <AnimatePresence>
+              {user && isWorkspaceMobileMenuOpen && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="md:hidden border-t border-slate-100 bg-white/95 backdrop-blur-md px-6 pt-3 pb-6 space-y-2.5 font-medium text-slate-600 rounded-b-2xl overflow-hidden"
+                >
+                  <div className="flex items-center gap-2 py-2 border-b border-slate-100 text-xs font-semibold text-slate-800">
+                    <User className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                    <span className="truncate">{user.name}</span>
+                  </div>
                   <button
-                    onClick={() => setActivePhase('journal')}
-                    className={`px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer whitespace-nowrap ${
-                      activePhase === 'journal' ? 'bg-blue-50 text-blue-700 font-black' : 'text-slate-600 hover:text-blue-700'
+                    type="button"
+                    onClick={() => {
+                      setActivePhase('journal');
+                      setIsWorkspaceMobileMenuOpen(false);
+                    }}
+                    className={`w-full text-left py-2 flex items-center gap-2 cursor-pointer ${
+                      activePhase === 'journal' ? 'text-blue-600 font-semibold' : 'hover:text-blue-600'
                     }`}
                   >
                     <Luggage className="w-4 h-4 shrink-0" />
-                    <span className="font-sans whitespace-nowrap hidden md:inline">Offline Itinerary</span>
+                    <span>Offline Itinerary</span>
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
                       setUserInputs(null);
                       setDestinations([]);
                       setActivePhase('form');
+                      setIsWorkspaceMobileMenuOpen(false);
                     }}
-                    className={`px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer whitespace-nowrap ${
-                      activePhase === 'form' ? 'bg-blue-50 text-blue-700 font-black' : 'text-slate-600 hover:text-blue-700'
+                    className={`w-full text-left py-2 flex items-center gap-2 cursor-pointer ${
+                      activePhase === 'form' ? 'text-blue-600 font-semibold' : 'hover:text-blue-600'
                     }`}
                   >
                     <PlaneTakeoff className="w-4 h-4 shrink-0" />
-                    <span className="font-sans whitespace-nowrap hidden md:inline">Plan Vacation</span>
+                    <span>Plan Vacation</span>
                   </button>
-                </nav>
-
-                <div className="flex items-center gap-1.5 border-l border-slate-200 pl-2 sm:pl-3">
-                  <span className="text-xs font-bold text-slate-800 bg-slate-100 px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 select-none max-w-[120px] sm:max-w-[160px] truncate">
-                    <User className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                    <span className="truncate">{user.name}</span>
-                  </span>
+                  <Link
+                    href="/seasons"
+                    onClick={() => setIsWorkspaceMobileMenuOpen(false)}
+                    className="block py-2 hover:text-blue-600"
+                  >
+                    Seasons
+                  </Link>
+                  <Link
+                    href="/visa"
+                    onClick={() => setIsWorkspaceMobileMenuOpen(false)}
+                    className="block py-2 hover:text-blue-600"
+                  >
+                    Visa Explorer
+                  </Link>
                   <button
+                    type="button"
                     onClick={() => {
+                      setIsWorkspaceMobileMenuOpen(false);
                       auth.signOut().catch(console.error);
                       localStorage.removeItem('aventur_user_session');
                       setUser(null);
@@ -771,27 +889,20 @@ export default function App() {
                       setDestinations([]);
                       setActivePhase('journal');
                     }}
-                    title={user.email === 'guest' ? 'Exit Guest Session' : 'Sign Out'}
-                    id="btn-header-logout"
-                    className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-1 text-xs font-bold shrink-0"
+                    className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
                   >
                     <LogOut className="w-4 h-4 shrink-0" />
-                    <span className="hidden lg:inline leading-none">{user.email === 'guest' ? 'Exit Guest' : 'Sign Out'}</span>
+                    <span>{user.email === 'guest' ? 'Exit Guest' : 'Sign Out'}</span>
                   </button>
-                </div>
-              </div>
-            ) : (
-              <div className="flex items-center gap-1.5 text-xs select-none">
-                <span className="text-slate-500 font-bold hidden sm:inline tracking-wider uppercase text-[10px]">Shared Preview</span>
-                <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-pulse align-middle ml-1" />
-              </div>
-            )}
-          </div>
-        </header>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </header>
+        </div>
       )}
 
       {/* Main Container Workspace */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 min-w-0">
         
         {/* Error alert billboard */}
         {errorHeader && (() => {
@@ -912,7 +1023,7 @@ export default function App() {
           </div>
         ) : (
           <AnimatePresence mode="wait" initial={false}>
-            <div className="w-full space-y-6">
+            <div className="w-full space-y-6 min-w-0">
               {/* Share Info Notification Alert */}
               {shareInfoMessage && (
                 <div className="bg-blue-50 border border-blue-200 text-blue-800 p-4 rounded-2xl flex items-center justify-between gap-4 font-sans text-xs animate-fade-in">

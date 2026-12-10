@@ -1,13 +1,15 @@
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 
 let geminiClient: GoogleGenAI | null = null;
+let cachedApiKey: string | null = null;
 
 export function getGeminiClient(): GoogleGenAI {
-  if (!geminiClient) {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey || apiKey === "MY_GEMINI_API_KEY") {
-      throw new Error("GEMINI_API_KEY is not configured or is the default placeholder. Please add your Gemini API key in Settings > Secrets.");
-    }
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey || apiKey === "MY_GEMINI_API_KEY") {
+    throw new Error("GEMINI_API_KEY is not configured or is the default placeholder. Please add your Gemini API key in Settings > Secrets.");
+  }
+  if (!geminiClient || cachedApiKey !== apiKey) {
+    cachedApiKey = apiKey;
     geminiClient = new GoogleGenAI({
       apiKey,
       httpOptions: {

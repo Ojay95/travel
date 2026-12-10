@@ -139,7 +139,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(globalSchema) }}
         />
       </head>
-      <body>
+      <body className="overflow-x-clip">
         <PWARegistration />
         {children}
         <AnalyticsConsent />
