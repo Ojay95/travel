@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Destination, ItineraryDay, RecommendedHotel, UserInputs, VacationPlan } from './types';
 import VacationForm from './components/VacationForm';
 import DestinationSelector from './components/DestinationSelector';
-import ItineraryWorkspace from './components/ItineraryWorkspace';
+import ItineraryWorkspace, { AutoEmailNotice } from './components/ItineraryWorkspace';
 import SavedPlansList from './components/SavedPlansList';
 import AventurLandingAuth from './components/AventurLandingAuth';
 import AventurLogo from './components/AventurLogo';
@@ -122,6 +122,7 @@ export default function App() {
   const [sharedPlan, setSharedPlan] = useState<VacationPlan | null>(null);
   const [isLoadingShared, setIsLoadingShared] = useState(false);
   const [shareInfoMessage, setShareInfoMessage] = useState<string | null>(null);
+  const [autoEmailNotice, setAutoEmailNotice] = useState<AutoEmailNotice | null>(null);
 
   const isWorkspaceActive = Boolean(user || sharedPlan);
 
@@ -332,6 +333,63 @@ export default function App() {
 
   //savePlansToLocal removed since we use Dexie hooks
 
+  const triggerAutoEmailItinerary = async (params: {
+    destination: Destination;
+    selectedHotel: RecommendedHotel;
+    itinerary: ItineraryDay[];
+    inputs: UserInputs;
+  }) => {
+    const accountEmail = user?.email && user.email !== 'guest' ? user.email.trim() : '';
+    const rawTarget = accountEmail || params.inputs.recipientEmail?.trim() || '';
+    if (!rawTarget || params.inputs.sendToEmail === false || params.itinerary.length === 0) {
+      return;
+    }
+
+    setAutoEmailNotice({ status: 'sending', email: rawTarget });
+    try {
+      const res = await fetch('/api/send-itinerary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          toEmail: rawTarget,
+          recipientName: user?.name && user.name !== 'Guest Traveler' ? user.name : undefined,
+          title: `${params.inputs.duration}-Day Escape in ${params.destination.name}`,
+          destination: params.destination,
+          selectedHotel: params.selectedHotel,
+          itinerary: params.itinerary,
+          userInputs: params.inputs,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAutoEmailNotice({
+          status: data?.configured === false ? 'unconfigured' : 'error',
+          email: rawTarget,
+          message: data?.error || `Could not auto-send itinerary to ${rawTarget}.`,
+        });
+        return;
+      }
+
+      trackEvent('itinerary_emailed', {
+        destination: params.destination.name,
+        duration: params.inputs.duration,
+        manual: false,
+      });
+
+      setAutoEmailNotice({
+        status: 'sent',
+        email: rawTarget,
+        usedSandboxSender: Boolean(data?.usedSandboxSender),
+      });
+    } catch {
+      setAutoEmailNotice({
+        status: 'error',
+        email: rawTarget,
+        message: `Could not auto-send email to ${rawTarget}. You can retry with the "Email Itinerary" button.`,
+      });
+    }
+  };
+
   // Submission of prompt to search choices (or single-call fast-track direct to itinerary for Specific City mode)
   const handleFormSubmit = async (inputs: UserInputs) => {
     setIsLoading(true);
@@ -379,7 +437,14 @@ export default function App() {
         });
         setActivePlanId(null);
         setCameFromChoices(true);
+        setAutoEmailNotice(null);
         setActivePhase('workspace');
+        void triggerAutoEmailItinerary({
+          destination: matchedDest,
+          selectedHotel: matchedHotel,
+          itinerary: fastData.itinerary || [],
+          inputs,
+        });
       } else {
         const res = await fetch("/api/find-destinations", {
           method: "POST",
@@ -436,7 +501,14 @@ export default function App() {
       });
       setActivePlanId(null); // Fresh planning iteration
       setCameFromChoices(true);
+      setAutoEmailNotice(null);
       setActivePhase('workspace');
+      void triggerAutoEmailItinerary({
+        destination,
+        selectedHotel: hotel,
+        itinerary: Array.isArray(data) ? data : [],
+        inputs: userInputs,
+      });
     } catch (err: any) {
       console.error(err);
       setErrorHeader(err.message || "Failed to craft your day-by-day plan. Please retry.");
@@ -1122,6 +1194,7 @@ export default function App() {
                     onBack={() => setActivePhase('journal')}
                     isLoading={isLoading}
                     loadingStage={loadingStage}
+                    defaultEmail={user?.email && user.email !== 'guest' ? user.email : undefined}
                   />
                 </ErrorBoundary>
               )}
@@ -1179,6 +1252,8 @@ export default function App() {
                     userLoggedIn={!!user}
                     userEmail={user?.email}
                     activePlanId={activePlanId}
+                    autoEmailNotice={autoEmailNotice}
+                    onDismissAutoEmailNotice={() => setAutoEmailNotice(null)}
                   />
                 </ErrorBoundary>
               )}

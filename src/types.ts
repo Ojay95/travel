@@ -80,6 +80,8 @@ export interface UserInputs {
   residenceCountry?: string;
   heldVisas?: string[];
   visaPreference?: 'any' | 'visa_friendly';
+  recipientEmail?: string;
+  sendToEmail?: boolean;
 }
 
 export interface VacationPlan {

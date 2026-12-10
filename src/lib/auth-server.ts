@@ -39,7 +39,10 @@ export async function verifyUserToken(req: NextRequest): Promise<string | null> 
   return null;
 }
 
-const BOOTSTRAP_ADMIN_EMAIL = "iamojay89@gmail.com";
+const BOOTSTRAP_ADMIN_EMAILS = new Set([
+  "iamojay89@gmail.com",
+  "aventtur26@gmail.com",
+]);
 
 /**
  * Verify that the incoming request carries a valid Firebase ID token belonging
@@ -77,7 +80,7 @@ export async function verifyAdminToken(
     }
 
     const normalizedEmail = String(user.email).toLowerCase();
-    if (normalizedEmail === BOOTSTRAP_ADMIN_EMAIL) {
+    if (BOOTSTRAP_ADMIN_EMAILS.has(normalizedEmail)) {
       return { uid: String(user.localId), email: normalizedEmail };
     }
 

@@ -62,3 +62,6 @@ export const blogDraftLimiter = createInMemoryLimiter(8, 60_000);
 // 6. Limiter for live visa-check queries (12 requests per 60 seconds per IP)
 export const visaCheckLimiter = createInMemoryLimiter(12, 60_000);
 
+// 7. Limiter for branded itinerary email sending (6 requests per 60 seconds per IP)
+export const sendItineraryEmailLimiter = createInMemoryLimiter(6, 60_000);
+

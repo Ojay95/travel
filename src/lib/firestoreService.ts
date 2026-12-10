@@ -66,7 +66,7 @@ function handleFirestoreError(error: unknown, operationType: OperationType, path
 }
 
 function clampString(val: unknown, maxLen: number, fallback = ''): string {
-  const str = typeof val === 'string' ? val.trim() : fallback;
+  const str = typeof val === 'string' && val.trim() ? val.trim() : fallback;
   return str.slice(0, maxLen);
 }
 
@@ -78,12 +78,17 @@ function normalizeTimestamp(ts: any): string {
   return new Date(0).toISOString();
 }
 
+const BOOTSTRAP_ADMIN_EMAILS = new Set([
+  'iamojay89@gmail.com',
+  'aventtur26@gmail.com',
+]);
+
 /**
- * Check if a signed-in user is registered in /admins/{uid} or matches the bootstrap admin email.
+ * Check if a signed-in user is registered in /admins/{uid} or matches a bootstrap admin email.
  */
 export async function checkIsAdminUser(uid: string, email?: string | null): Promise<boolean> {
   if (!uid) return false;
-  if (email && email.toLowerCase() === 'iamojay89@gmail.com') {
+  if (email && BOOTSTRAP_ADMIN_EMAILS.has(email.toLowerCase())) {
     return true;
   }
   const path = `admins/${uid}`;
@@ -134,6 +139,27 @@ export async function getPlanById(planId: string): Promise<VacationPlan | null> 
   }
 }
 
+function stripUndefined<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => item !== undefined)
+      .map((item) => stripUndefined(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    const proto = Object.getPrototypeOf(value);
+    if (proto === Object.prototype || proto === null) {
+      const cleaned: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+        if (v !== undefined) {
+          cleaned[k] = stripUndefined(v);
+        }
+      }
+      return cleaned as T;
+    }
+  }
+  return value;
+}
+
 /**
  * Persist or update a traveler's plan in Firestore
  */
@@ -142,7 +168,7 @@ export async function saveUserPlan(userId: string, userEmail: string, plan: Vaca
   const path = `plans/${safeId}`;
   try {
     const docRef = doc(db, 'plans', safeId);
-    const payload = {
+    const payload = stripUndefined({
       id: safeId,
       title: clampString(plan.title, 256, 'My Trip'),
       destination: plan.destination,
@@ -152,8 +178,8 @@ export async function saveUserPlan(userId: string, userEmail: string, plan: Vaca
       userInputs: plan.userInputs,
       createdAt: clampString(plan.createdAt, 64, new Date().toISOString()),
       userId: clampString(userId, 128),
-      userEmail: clampString(userEmail, 256),
-    };
+      userEmail: clampString(userEmail, 256, 'traveler'),
+    });
     await setDoc(docRef, payload);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);

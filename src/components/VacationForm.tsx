@@ -6,7 +6,7 @@ import {
   Compass, Calendar, Users, DollarSign, Sparkles, MapPin, Search,
   ArrowLeft, Sun, Trees, Landmark, Utensils, Mountain, HeartPulse,
   ShoppingBag, Wine, FerrisWheel, User, Heart, UsersRound,
-  ShieldCheck, ChevronDown
+  ShieldCheck, ChevronDown, Mail
 } from 'lucide-react';
 import {
   PASSPORT_OPTIONS,
@@ -22,6 +22,7 @@ interface VacationFormProps {
   onBack?: () => void;
   isLoading: boolean;
   loadingStage?: string;
+  defaultEmail?: string;
 }
 
 const INTERESTS_PRESETS = [
@@ -64,7 +65,7 @@ function diffDaysIso(startIso: string, endIso: string): number | null {
   return Math.round((e - s) / (1000 * 60 * 60 * 24)) || 1;
 }
 
-export default function VacationForm({ onSubmit, onBack, isLoading, loadingStage }: VacationFormProps) {
+export default function VacationForm({ onSubmit, onBack, isLoading, loadingStage, defaultEmail }: VacationFormProps) {
   const [origin, setOrigin] = useState('');
   const [duration, setDuration] = useState(5);
   const [startDate, setStartDate] = useState('');
@@ -83,6 +84,8 @@ export default function VacationForm({ onSubmit, onBack, isLoading, loadingStage
   const [residenceCountry, setResidenceCountry] = useState('Same as passport');
   const [heldVisas, setHeldVisas] = useState<string[]>([]);
   const [visaPreference, setVisaPreference] = useState<'any' | 'visa_friendly'>('any');
+  const [guestEmail, setGuestEmail] = useState('');
+  const [autoSendEmail, setAutoSendEmail] = useState(true);
 
   React.useEffect(() => {
     const heroPrompt = localStorage.getItem('aventur_hero_prompt');
@@ -181,6 +184,10 @@ export default function VacationForm({ onSubmit, onBack, isLoading, loadingStage
         // ignore invalid saved passport preferences
       }
     }
+    const savedGuestEmail = localStorage.getItem('aventur_guest_email');
+    if (savedGuestEmail) {
+      setGuestEmail(savedGuestEmail);
+    }
   }, []);
 
   const handleDurationChange = (nextDuration: number) => {
@@ -258,6 +265,12 @@ export default function VacationForm({ onSubmit, onBack, isLoading, loadingStage
       );
     }
 
+    const trimmedGuestEmail = guestEmail.trim();
+    if (!defaultEmail && trimmedGuestEmail) {
+      localStorage.setItem('aventur_guest_email', trimmedGuestEmail);
+    }
+    const resolvedRecipientEmail = defaultEmail?.trim() || trimmedGuestEmail || undefined;
+
     onSubmit({
       origin: origin.trim(),
       duration,
@@ -275,6 +288,8 @@ export default function VacationForm({ onSubmit, onBack, isLoading, loadingStage
       residenceCountry: trimmedPassport ? residenceCountry : undefined,
       heldVisas: trimmedPassport && heldVisas.length > 0 ? heldVisas : undefined,
       visaPreference: trimmedPassport ? visaPreference : undefined,
+      recipientEmail: resolvedRecipientEmail,
+      sendToEmail: Boolean(resolvedRecipientEmail && (defaultEmail ? autoSendEmail : true)),
     });
   };
 
@@ -789,6 +804,55 @@ export default function VacationForm({ onSubmit, onBack, isLoading, loadingStage
               )}
             </div>
           )}
+        </div>
+
+        {/* Row 5.75: Branded Email Delivery */}
+        <div className="border border-slate-200 rounded-xl bg-slate-50/70 p-4 space-y-2.5">
+          <div className="flex items-start gap-2.5">
+            <Mail className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+            <div className="flex-1 min-w-0">
+              {defaultEmail ? (
+                <label htmlFor="chk-auto-send-email" className="flex items-start justify-between gap-3 cursor-pointer">
+                  <div>
+                    <span className="text-sm font-semibold text-slate-800 block">
+                      Email Itinerary Automatically
+                    </span>
+                    <span className="text-xs text-slate-500 block mt-0.5">
+                      Send a formatted schedule, budget summary, and booking links to{' '}
+                      <strong className="text-slate-700">{defaultEmail}</strong> as soon as your plan finishes.
+                    </span>
+                  </div>
+                  <input
+                    id="chk-auto-send-email"
+                    type="checkbox"
+                    checked={autoSendEmail}
+                    onChange={(e) => setAutoSendEmail(e.target.checked)}
+                    className="mt-1 w-4 h-4 accent-blue-600 rounded cursor-pointer shrink-0"
+                  />
+                </label>
+              ) : (
+                <div className="space-y-2">
+                  <div>
+                    <label htmlFor="guest-email-input" className="text-sm font-semibold text-slate-800 block">
+                      Email Itinerary Copy{' '}
+                      <span className="font-normal text-slate-500 text-xs">(Optional)</span>
+                    </label>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Enter your email to receive your Aventtur itinerary with pre-filled flight and stay links right after generation.
+                    </p>
+                  </div>
+                  <input
+                    id="guest-email-input"
+                    type="email"
+                    placeholder="you@example.com"
+                    value={guestEmail}
+                    onChange={(e) => setGuestEmail(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                  />
+                </div>
+              )}
+            </div>
+          </div>
         </div>
 
         {/* Loading feedback banner */}

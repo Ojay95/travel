@@ -7,7 +7,7 @@ import {
   MapPin, Coffee, Utensils, Lightbulb, ClipboardList, 
   Sparkles, DollarSign, Bookmark, Share2, 
   Compass, AlertTriangle, X, ExternalLink, Plane, Hotel,
-  FolderUp, Copy, Ticket, RefreshCw, Car, Smartphone, ShieldCheck
+  FolderUp, Copy, Ticket, RefreshCw, Car, Smartphone, ShieldCheck, Mail, Send
 } from 'lucide-react';
 import { PASSPORT_OPTIONS, VISA_STATUS_META } from '../lib/visaData';
 import { motion, AnimatePresence } from 'motion/react';
@@ -25,6 +25,13 @@ import {
 } from '../lib/travelpayouts';
 import { trackEvent } from '../lib/analytics';
 import TripadvisorEnrichment from './TripadvisorEnrichment';
+
+export interface AutoEmailNotice {
+  status: 'sending' | 'sent' | 'error' | 'unconfigured';
+  email?: string;
+  message?: string;
+  usedSandboxSender?: boolean;
+}
 
 interface ItineraryWorkspaceProps {
   destination: Destination;
@@ -45,6 +52,8 @@ interface ItineraryWorkspaceProps {
   userLoggedIn?: boolean;
   userEmail?: string;
   activePlanId?: string | null;
+  autoEmailNotice?: AutoEmailNotice | null;
+  onDismissAutoEmailNotice?: () => void;
 }
 
 
@@ -94,8 +103,17 @@ export default function ItineraryWorkspace({
   onClonePlan,
   userLoggedIn = false,
   userEmail,
-  activePlanId
+  activePlanId,
+  autoEmailNotice,
+  onDismissAutoEmailNotice,
 }: ItineraryWorkspaceProps) {
+  const defaultRecipientEmail =
+    userEmail && userEmail !== 'guest'
+      ? userEmail
+      : userInputs.recipientEmail && userInputs.recipientEmail !== 'guest'
+      ? userInputs.recipientEmail
+      : '';
+
   const [activeDay, setActiveDay] = useState<number>(1);
   const [localDays, setLocalDays] = useState<ItineraryDay[]>(itinerary);
   const [tripTitle, setTripTitle] = useState(`${userInputs.duration}-Day Escape in ${destination.name}`);
@@ -104,6 +122,17 @@ export default function ItineraryWorkspace({
   // Link sharing state variables
   const [isShareCopied, setIsShareCopied] = useState(false);
   const [shareFallbackUrl, setShareFallbackUrl] = useState<string | null>(null);
+
+  // Email itinerary modal states
+  const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
+  const [emailRecipient, setEmailRecipient] = useState(defaultRecipientEmail);
+  const [emailRecipientName, setEmailRecipientName] = useState('');
+  const [isSendingEmail, setIsSendingEmail] = useState(false);
+  const [emailModalFeedback, setEmailModalFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+    detail?: string;
+  } | null>(null);
 
   // Dynamic user notes per day
   const [dayNotes, setDayNotes] = useState<Record<number, string>>(
@@ -364,6 +393,67 @@ export default function ItineraryWorkspace({
     downloadAnchor.remove();
   };
 
+  const handleOpenEmailModal = () => {
+    setEmailModalFeedback(null);
+    if (!emailRecipient && defaultRecipientEmail) {
+      setEmailRecipient(defaultRecipientEmail);
+    }
+    setIsEmailModalOpen(true);
+  };
+
+  const handleSendItineraryEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanedEmail = emailRecipient.trim();
+    if (!cleanedEmail || isSendingEmail) return;
+
+    setIsSendingEmail(true);
+    setEmailModalFeedback(null);
+
+    try {
+      const res = await fetch('/api/send-itinerary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          toEmail: cleanedEmail,
+          recipientName: emailRecipientName.trim() || undefined,
+          title: tripTitle,
+          destination,
+          selectedHotel,
+          itinerary: localDays,
+          userInputs,
+          planId: activePlanId,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || 'Could not send itinerary email right now.');
+      }
+
+      trackEvent('itinerary_emailed', {
+        destination: destination.name,
+        duration: userInputs.duration,
+        manual: true,
+      });
+
+      setEmailModalFeedback({
+        type: 'success',
+        text: `Itinerary sent to ${cleanedEmail}.`,
+        detail: data?.usedSandboxSender
+          ? 'Delivered via Resend test sender (onboarding@resend.dev) while aventtur.com DNS verification is pending.'
+          : `Delivered from ${data?.fromUsed || 'trips@aventtur.com'}.`,
+      });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unable to send itinerary email.';
+      setEmailModalFeedback({
+        type: 'error',
+        text: message,
+      });
+    } finally {
+      setIsSendingEmail(false);
+    }
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -455,6 +545,18 @@ export default function ItineraryWorkspace({
             <span className="font-bold">{isShareCopied ? 'Link Copied!' : 'Share Link'}</span>
           </button>
 
+          {/* Email Delivery */}
+          <button
+            type="button"
+            id="btn-email-itinerary"
+            onClick={handleOpenEmailModal}
+            title="Send a copy of this itinerary by email"
+            className="p-2.5 rounded-xl bg-white border border-slate-200 shadow-xs hover:bg-slate-50 text-slate-700 cursor-pointer transition flex items-center gap-1.5 text-sm font-sans"
+          >
+            <Mail className="w-4 h-4 text-blue-600" />
+            <span className="font-bold">Email Itinerary</span>
+          </button>
+
           {isSharedView && onClonePlan && (
             <button
               onClick={onClonePlan}
@@ -495,6 +597,41 @@ export default function ItineraryWorkspace({
           >
             Dismiss
           </button>
+        </div>
+      )}
+
+      {autoEmailNotice && (
+        <div
+          className={`rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs border ${
+            autoEmailNotice.status === 'sent'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              : autoEmailNotice.status === 'sending'
+              ? 'bg-blue-50 border-blue-200 text-blue-900'
+              : 'bg-amber-50 border-amber-200 text-amber-950'
+          }`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <Mail className="w-4 h-4 shrink-0" />
+            <span className="font-medium">
+              {autoEmailNotice.status === 'sending' &&
+                `Sending your itinerary to ${autoEmailNotice.email}...`}
+              {autoEmailNotice.status === 'sent' &&
+                `Itinerary emailed to ${autoEmailNotice.email}${
+                  autoEmailNotice.usedSandboxSender ? ' (via Resend test sender).' : '.'
+                }`}
+              {(autoEmailNotice.status === 'error' || autoEmailNotice.status === 'unconfigured') &&
+                (autoEmailNotice.message || `Could not auto-send email to ${autoEmailNotice.email}.`)}
+            </span>
+          </div>
+          {onDismissAutoEmailNotice && autoEmailNotice.status !== 'sending' && (
+            <button
+              type="button"
+              onClick={onDismissAutoEmailNotice}
+              className="font-bold hover:underline shrink-0 self-end sm:self-auto cursor-pointer"
+            >
+              Dismiss
+            </button>
+          )}
         </div>
       )}
 
@@ -1490,6 +1627,115 @@ export default function ItineraryWorkspace({
                 })()}
 
               </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Branded Email Itinerary Modal */}
+      <AnimatePresence>
+        {isEmailModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4"
+          >
+            <div className="absolute inset-0" onClick={() => setIsEmailModalOpen(false)} />
+            <motion.div
+              initial={{ scale: 0.96, y: 15 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.96, y: 15 }}
+              className="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200 relative z-10 text-slate-900 font-sans"
+            >
+              <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 px-6 py-4 flex items-center justify-between text-white border-b border-slate-800">
+                <div className="flex items-center gap-2">
+                  <Mail className="w-5 h-5 text-blue-400" />
+                  <h2 className="text-sm md:text-base font-extrabold font-display">
+                    Email Itinerary
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsEmailModalOpen(false)}
+                  className="p-1 rounded-lg hover:bg-white/10 text-white/80 hover:text-white transition cursor-pointer"
+                  aria-label="Close email modal"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSendItineraryEmail} className="p-6 space-y-4">
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs text-slate-600 space-y-1">
+                  <div className="font-bold text-slate-900 font-display">{tripTitle}</div>
+                  <div>
+                    Includes full {localDays.length}-day schedule, budget summary, entry/visa tips, and pre-filled flight &amp; hotel links.
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="modal-email-name" className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Name <span className="font-normal text-slate-400">(Optional)</span>
+                  </label>
+                  <input
+                    id="modal-email-name"
+                    type="text"
+                    placeholder="e.g. Ojay"
+                    value={emailRecipientName}
+                    onChange={(e) => setEmailRecipientName(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="modal-email-recipient" className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Email Address
+                  </label>
+                  <input
+                    id="modal-email-recipient"
+                    type="email"
+                    required
+                    placeholder="you@example.com"
+                    value={emailRecipient}
+                    onChange={(e) => setEmailRecipient(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                  />
+                </div>
+
+                {emailModalFeedback && (
+                  <div
+                    className={`p-3 rounded-xl border text-xs space-y-1 ${
+                      emailModalFeedback.type === 'success'
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                        : 'bg-red-50 border-red-200 text-red-900'
+                    }`}
+                  >
+                    <p className="font-bold">{emailModalFeedback.text}</p>
+                    {emailModalFeedback.detail && (
+                      <p className="text-[11px] opacity-90">{emailModalFeedback.detail}</p>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsEmailModalOpen(false)}
+                    className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="submit"
+                    id="btn-confirm-send-email"
+                    disabled={isSendingEmail || !emailRecipient.trim()}
+                    className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white text-xs font-extrabold font-display flex items-center gap-1.5 shadow-md transition cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>{isSendingEmail ? 'Sending...' : 'Send'}</span>
+                  </button>
+                </div>
+              </form>
             </motion.div>
           </motion.div>
         )}
